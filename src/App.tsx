@@ -740,7 +740,7 @@ export default function App() {
   // Ban thi đua cập nhật tài khoản (duyệt / đổi vai trò / gán lớp-tuần / khóa / mở lại / từ chối).
   // - Không bao giờ hạ/khóa/xóa tài khoản Ban thi đua đang dùng duy nhất.
   // - Đổi vai trò, khóa tài khoản đều hỏi xác nhận trước.
-  async function patchProfile(id: string, patch: Partial<Pick<Profile, 'role' | 'status' | 'reject_reason' | 'assigned_class_id' | 'assigned_week_id'>>) {
+  async function patchProfile(id: string, patch: Partial<Pick<Profile, 'full_name' | 'role' | 'status' | 'reject_reason' | 'assigned_class_id' | 'assigned_week_id'>>) {
     if (!supabase) { setErrs(['Chưa cấu hình Supabase nên chưa quản lý được tài khoản.']); return; }
     const p = profiles.find(x => x.id === id);
     const isLastAdmin = p?.role === 'admin' && p.status === 'active' && profiles.filter(x => x.role === 'admin' && x.status === 'active').length <= 1;
@@ -2199,7 +2199,7 @@ function CodoForm() {
 function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson, profiles, onProfilePatch, onProfileDelete, onRefreshProfiles, onConfirm }: {
   state: AppState; setState: (s: AppState) => void; session: { role: Role; name: string; id?: string; email?: string };
   onLog: (a: string, d: string) => void; onExportJson: () => void; onImportJson: (f: File) => void;
-  profiles: Profile[]; onProfilePatch: (id: string, patch: Partial<Pick<Profile, 'role' | 'status' | 'reject_reason' | 'assigned_class_id' | 'assigned_week_id'>>) => void; onProfileDelete: (id: string) => void; onRefreshProfiles: () => void;
+  profiles: Profile[]; onProfilePatch: (id: string, patch: Partial<Pick<Profile, 'full_name' | 'role' | 'status' | 'reject_reason' | 'assigned_class_id' | 'assigned_week_id'>>) => void; onProfileDelete: (id: string) => void; onRefreshProfiles: () => void;
   onConfirm: (opts: ConfirmOpts) => void;
 }) {
   const [weekLabel, setWeekLabel] = useState(''); const [weekRange, setWeekRange] = useState('');
@@ -2242,7 +2242,7 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
   const [deadlineDraft, setDeadlineDraft] = useState(''); const [deadlineNote, setDeadlineNote] = useState('');
   const openWeek = state.weeks.find(w => w.id === openWeekId);
   // Hồ sơ của mục tài khoản đang mở (codo = cờ đỏ, viewer = GVCN, admin = Ban thi đua).
-  const [profileSearch, setProfileSearch] = useState('');
+  const [profileSearch, setProfileSearch] = useState(''); const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const [codoLinkClass, setCodoLinkClass] = useState(''); const [codoLinkNote, setCodoLinkNote] = useState('');
   function copyCodoLink() {
     const clsName = state.classes.find(c => c.id === codoLinkClass)?.name ?? '';
@@ -2313,6 +2313,10 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
               <div key={p.id} className="card" style={{ marginTop: 10 }}>
                 <p><b>{p.full_name}</b>{clsName ? (p.role === 'codo' ? ` — Cờ đỏ lớp ${clsName}` : ` — Lớp ${clsName}`) : (p.role === 'codo' || p.role === 'viewer') ? <span style={{ color: '#9ca3af' }}> — Chưa gán lớp</span> : ''} — {p.email} {session.id === p.id && <span className="badge">Tài khoản của bạn</span>}</p>
                 {dutyMon && dutyWk && <p>Theo lịch trực: {dutyWk.label}, cờ đỏ lớp {clsName} trực lớp <b>{dutyMon}</b>.</p>}
+                <div className="prof-grid">
+                  <div><label>Họ và tên</label><input type="text" value={nameDrafts[p.id] ?? p.full_name} onChange={e => setNameDrafts(d => ({ ...d, [p.id]: e.target.value }))} placeholder="Nhập họ và tên" /></div>
+                  <div><label>&nbsp;</label><button className="btn ghost" type="button" onClick={() => { const v = (nameDrafts[p.id] ?? p.full_name).trim(); if (v && v !== p.full_name) onProfilePatch(p.id, { full_name: v }); }}>Lưu tên</button></div>
+                </div>
                 <div className="prof-grid">
                   <div><label>Vai trò</label><select value={p.role} disabled={session.id === p.id} onChange={e => onProfilePatch(p.id, { role: e.target.value as Role })}><option value="admin">Ban thi đua</option><option value="codo">Cờ đỏ trực</option><option value="viewer">Chỉ xem</option></select></div>
                   <div><label>Trạng thái</label><span className={`badge ${p.status === 'active' ? 'approved' : p.status === 'pending' ? 'submitted' : 'returned'}`}>{p.status === 'active' ? 'Đang dùng' : p.status === 'pending' ? 'Chờ duyệt' : p.status === 'rejected' ? 'Đã từ chối' : 'Đã khóa'}</span></div>

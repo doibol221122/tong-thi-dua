@@ -187,6 +187,10 @@ async function fillRegister(page, { name, role, className, email, password }) {
   ok((await card.getByText('Cờ đỏ lớp 10B2').count()) >= 1, 'register-H: thẻ tài khoản hiện “Cờ đỏ lớp 10B2”');
   await page.waitForTimeout(1000);
   ok(stub.profileByEmail('codo-tenlop@example.com')?.status === 'active', 'register-H: cờ đỏ tự active khi lớp được chuẩn hóa, không cần duyệt/gán tay');
+  await card.locator('input[type="text"]').first().fill('Cờ Đỏ Đã Sửa Tên');
+  await card.getByRole('button', { name: 'Lưu tên', exact: true }).click();
+  await page.waitForTimeout(600);
+  ok(stub.profileByEmail('codo-tenlop@example.com')?.full_name === 'Cờ Đỏ Đã Sửa Tên', 'register-H: Ban thi đua sửa được họ tên tài khoản');
   await ctx.close();
 }
 
