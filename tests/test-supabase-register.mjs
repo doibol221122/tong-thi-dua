@@ -190,24 +190,49 @@ async function fillRegister(page, { name, role, className, email, password }) {
   await ctx.close();
 }
 
-// ---- I. Link form gửi cờ đỏ tự nhập thông tin ----
+// ---- I. Form thu thập thông tin cờ đỏ + Ban thi đua thêm tài khoản ----
 {
+  const reqs = [];
+  const p1 = await newSbPage(browser, stub);
+  await p1.page.route('**/api/codo-form', async route => {
+    if (route.request().method() === 'POST') { reqs.push(JSON.parse(route.request().postData() || '{}')); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }); }
+    else if (route.request().method() === 'GET') await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ requests: reqs.map((r, i) => ({ id: 'req' + i, full_name: r.fullName, class_name: r.className, email: r.email, created_at: '2026-12-01T00:00:00Z' })) }) });
+    else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+  });
+  await p1.page.goto(BASE + '/?form=co-do&lop=10B3');
+  await p1.page.waitForTimeout(600);
+  let t = await p1.page.locator('main').innerText();
+  ok(t.includes('Form thông tin cờ đỏ'), 'register-I: link form mở form thu thập thông tin cờ đỏ');
+  await p1.page.locator('input[type="text"]').first().fill('Cờ Đỏ Gửi Form');
+  await p1.page.locator('input[type="email"]').fill('codo-form@example.com');
+  await p1.page.locator('input[type="password"]').fill('matkhau1');
+  await p1.page.getByRole('button', { name: 'Gửi thông tin', exact: true }).click();
+  await p1.page.waitForTimeout(600);
+  t = await p1.page.locator('main').innerText();
+  ok(t.includes('Đã gửi thông tin'), 'register-I: cờ đỏ gửi thông tin xong thấy thông báo');
+  ok(reqs[0]?.fullName === 'Cờ Đỏ Gửi Form' && reqs[0]?.className === '10B3', 'register-I: form gửi đúng họ tên + lớp chọn sẵn 10B3');
+  await p1.ctx.close();
+
   const adminUser = stub.users.get('dau@example.com');
   const { ctx, page } = await newSbPage(browser, stub, { seedSession: adminUser });
+  await page.route('**/api/codo-form*', async route => {
+    if (route.request().method() === 'GET') await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ requests: [{ id: 'req0', full_name: 'Cờ Đỏ Gửi Form', class_name: '10B3', email: 'codo-form@example.com', created_at: '2026-12-01T00:00:00Z' }] }) });
+    else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+  });
+  let addBody = null;
+  await page.route('**/api/create-codo', async route => { addBody = JSON.parse(route.request().postData() || '{}'); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }); });
   await waitText(page, 'Tuần 05');
   await page.getByRole('button', { name: 'Quản lý', exact: true }).click();
   await page.getByRole('button', { name: 'Tài khoản cờ đỏ', exact: true }).click();
-  ok((await page.getByRole('button', { name: 'Chép link form cờ đỏ', exact: true }).count()) === 1, 'register-I: Quản lý có nút chép link form cờ đỏ');
+  await page.waitForTimeout(600);
+  t = await page.locator('main').innerText();
+  ok(t.includes('Thông tin cờ đỏ đã gửi (1)') && t.includes('Cờ Đỏ Gửi Form'), 'register-I: Ban thi đua thấy thông tin cờ đỏ đã gửi');
+  await page.getByRole('button', { name: 'Thêm tài khoản', exact: true }).click();
+  await page.waitForTimeout(600);
+  t = await page.locator('main').innerText();
+  ok(t.includes('Đã thêm tài khoản cờ đỏ Cờ Đỏ Gửi Form'), 'register-I: bấm Thêm tài khoản báo thành công');
+  ok(addBody?.requestId === 'req0' && addBody?.classId === 'c2', 'register-I: gửi đúng mã thông tin + lớp 10B3 (c2) lên máy chủ');
   await ctx.close();
-  const p2 = await newSbPage(browser, stub);
-  await p2.page.goto(BASE + '/?lop=10B3&vai-tro=co-do&dang-ky=1');
-  await p2.page.waitForTimeout(600);
-  const t = await p2.page.locator('main').innerText();
-  ok(t.includes('Đăng ký') && t.includes('Họ và tên'), 'register-I: link form mở thẳng form đăng ký');
-  const roleVal = await p2.page.locator('select').first().inputValue();
-  const classVal = await p2.page.locator('select').nth(1).inputValue();
-  ok(roleVal === 'codo' && classVal === '10B3', 'register-I: form chọn sẵn Cờ đỏ + lớp 10B3 (thấy: ' + roleVal + '/' + classVal + ')');
-  await p2.ctx.close();
 }
 
 await browser.close();
