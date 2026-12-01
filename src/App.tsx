@@ -2214,6 +2214,14 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
   const openWeek = state.weeks.find(w => w.id === openWeekId);
   // Hồ sơ của mục tài khoản đang mở (codo = cờ đỏ, viewer = GVCN, admin = Ban thi đua).
   const [profileSearch, setProfileSearch] = useState('');
+  const [codoLinkClass, setCodoLinkClass] = useState(''); const [codoLinkNote, setCodoLinkNote] = useState('');
+  function copyCodoLink() {
+    const clsName = state.classes.find(c => c.id === codoLinkClass)?.name ?? '';
+    const link = `${window.location.origin}/?${clsName ? `lop=${encodeURIComponent(clsName)}&` : ''}vai-tro=co-do&dang-ky=1`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(link).then(() => setCodoLinkNote(`Đã chép link form cờ đỏ${clsName ? ` lớp ${clsName}` : ''}. Gửi link cho cờ đỏ, bạn ấy tự nhập Họ và tên, Lớp, Gmail, Mật khẩu rồi xác nhận email là vào được ngay.`)).catch(() => setCodoLinkNote(`Không chép được tự động — link form cờ đỏ: ${link}`));
+    } else setCodoLinkNote(`Link form cờ đỏ: ${link}`);
+  }
   const profileQuery = profileSearch.trim().toLocaleLowerCase('vi-VN');
   const sectionProfiles = profiles.filter(p => section === 'codo' ? p.role === 'codo' : section === 'gvcn' ? p.role === 'viewer' : p.role === 'admin').filter(p => !profileQuery || `${p.full_name} ${p.email} ${assignedClassName(p.assigned_class_id, state.classes) ?? ''}`.toLocaleLowerCase('vi-VN').includes(profileQuery));
   function copyInvite() {
@@ -2239,6 +2247,11 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
         {profileQuery && sectionProfiles.length === 0 && <p>Không tìm thấy tài khoản phù hợp.</p>}
         {isSupabaseConfigured && (
           <>
+            {section === 'codo' && <div className="card" style={{ marginTop: 10 }}><h3>Gửi form cho cờ đỏ</h3>
+              <p>Chép link rồi gửi cho cờ đỏ: bạn ấy mở link là vào thẳng form đăng ký Cờ đỏ để tự nhập Họ và tên, Lớp, Gmail, Mật khẩu. Xác nhận email xong là vào được ngay.</p>
+              <div className="row"><select value={codoLinkClass} onChange={e => setCodoLinkClass(e.target.value)}><option value="">— Mọi lớp —</option>{state.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="btn green" type="button" onClick={copyCodoLink}>Chép link form cờ đỏ</button></div>
+              {codoLinkNote && <p>{codoLinkNote}</p>}
+            </div>}
             <div className="row"><button className="btn ghost" type="button" onClick={onRefreshProfiles}>Làm mới danh sách</button></div>
             {sectionProfiles.length === 0 && !profileQuery && <p>Chưa có tài khoản nào trong mục này.</p>}
             {sectionProfiles.map(p => {

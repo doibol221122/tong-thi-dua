@@ -190,6 +190,26 @@ async function fillRegister(page, { name, role, className, email, password }) {
   await ctx.close();
 }
 
+// ---- I. Link form gửi cờ đỏ tự nhập thông tin ----
+{
+  const adminUser = stub.users.get('dau@example.com');
+  const { ctx, page } = await newSbPage(browser, stub, { seedSession: adminUser });
+  await waitText(page, 'Tuần 05');
+  await page.getByRole('button', { name: 'Quản lý', exact: true }).click();
+  await page.getByRole('button', { name: 'Tài khoản cờ đỏ', exact: true }).click();
+  ok((await page.getByRole('button', { name: 'Chép link form cờ đỏ', exact: true }).count()) === 1, 'register-I: Quản lý có nút chép link form cờ đỏ');
+  await ctx.close();
+  const p2 = await newSbPage(browser, stub);
+  await p2.page.goto(BASE + '/?lop=10B3&vai-tro=co-do&dang-ky=1');
+  await p2.page.waitForTimeout(600);
+  const t = await p2.page.locator('main').innerText();
+  ok(t.includes('Đăng ký') && t.includes('Họ và tên'), 'register-I: link form mở thẳng form đăng ký');
+  const roleVal = await p2.page.locator('select').first().inputValue();
+  const classVal = await p2.page.locator('select').nth(1).inputValue();
+  ok(roleVal === 'codo' && classVal === '10B3', 'register-I: form chọn sẵn Cờ đỏ + lớp 10B3 (thấy: ' + roleVal + '/' + classVal + ')');
+  await p2.ctx.close();
+}
+
 await browser.close();
 if (stub.unhandled.length) { console.log('UNHANDLED SUPABASE REQUESTS: ' + JSON.stringify(stub.unhandled)); fails.push('có request supabase không được stub'); }
 if (fails.length) { console.log('REGISTER FAILURES: ' + fails.join(' | ')); process.exit(1); }
