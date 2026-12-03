@@ -139,6 +139,10 @@ export function monthLabel(b: number): string { return `Tháng ${monthOfBlock(b)
 export const DUTY_GROUP_A = ['10B1', '10B2', '10B3', '10B4', '10B5'];
 export const DUTY_GROUP_B = ['11A1', '11A2', '11A3', '11A4', '12C1', '12C2', '12C3', '12C4', '12C5'];
 export const DUTY_CLASSES = [...DUTY_GROUP_A, ...DUTY_GROUP_B];
+
+// Kênh liên hệ trực tiếp Ban thi đua qua Zalo (dùng ở màn hình đăng nhập,
+// màn hình chờ duyệt/khóa tài khoản, menu tài khoản và form cờ đỏ).
+export const BAN_THI_DUA_ZALO_URL = 'https://zaloapp.com/qr/p/1jut6lfj4mpt3';
 export const DUTY_WEEKS = 17;
 
 // Lớp trong hồ sơ có thể tạm lưu dạng "name:10B1" khi tài khoản mới đăng

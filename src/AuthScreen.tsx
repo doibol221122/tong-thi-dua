@@ -15,7 +15,7 @@
 //   #access_token=...&type=recovery, sự kiện PASSWORD_RECOVERY).
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import { DUTY_CLASSES } from './lib';
+import { BAN_THI_DUA_ZALO_URL, DUTY_CLASSES } from './lib';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -212,6 +212,9 @@ export default function AuthScreen({ initialMode, onRecoveryDone, onNotice }: { 
         {mode === 'forgot' && <button className="btn" type="button" disabled={busy} onClick={onForgot}>{busy ? 'Đang gửi email…' : 'Gửi link đặt lại mật khẩu'}</button>}
         {mode === 'reset' && <button className="btn" type="button" disabled={busy} onClick={onReset}>{busy ? 'Đang đặt mật khẩu…' : 'Đặt mật khẩu mới'}</button>}
       </div>
+      {mode !== 'reset' && (
+        <div className="row" style={{ marginTop: 10 }}><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a></div>
+      )}
       {mode !== 'reset' && (
         <div className="row" style={{ marginTop: 10 }}>
           {mode !== 'login' && <button className="btn ghost" type="button" onClick={() => { setMode('login'); setErr(''); setMsg(''); }}>Đã có tài khoản — Đăng nhập</button>}

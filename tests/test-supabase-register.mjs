@@ -34,6 +34,8 @@ async function fillRegister(page, { name, role, className, email, password }) {
   const { ctx, page } = await newSbPage(browser, stub);
   let t = await page.locator('main').innerText();
   ok(t.includes('Đăng nhập'), 'register-A: chưa đăng nhập thì hiện màn hình đăng nhập');
+  const zaloHref = await page.getByRole('link', { name: 'Liên hệ Ban thi đua qua Zalo' }).getAttribute('href').catch(() => null);
+  ok(zaloHref === 'https://zaloapp.com/qr/p/1jut6lfj4mpt3', 'register-A: màn hình đăng nhập có nút liên hệ Ban thi đua qua Zalo đúng link');
   await openRegister(page);
   t = await page.locator('main').innerText();
   ok(t.includes('Tài khoản đầu tiên đăng ký sẽ là Ban thi đua'), 'register-A: form đăng ký nhắc tài khoản đầu thành Ban thi đua');

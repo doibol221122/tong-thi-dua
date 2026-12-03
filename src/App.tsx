@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AppState, ClassGroup, ClassItem, DailyEntry, Details, ExtraLine, Role, Score, Week } from './lib';
-import { applyDailyToDetails, assignedClassName, autoGeneralComment, DAILY_FIELDS, dailyLines, dailyTotals, calcScore, classAvg, classCoverage, classFacts, classGroup, classIdFromAssigned, cleanLogDetail, clsOf, decliningClasses, knownStudentNames, schoolTrend, studentViolationStats, commentFacts, compareAvg, deadlineInfo, detailsDiff, downloadBlob, dropLegacyWhenSplit, dutyMonitored, DUTY_CLASSES, DUTY_WEEKS, emptyDetails, emptyState, findDutyHolder, gateDuty, groupLabel, hocTapLines, legacyMixedClusters, logScoreIds, monthBlockOf, monthLabel, neNepLines, notSubmittedClasses, nowStr, safeFilename, sectionSums, stamp, toCsv, uid, validateDetails, validateImportedState, violationStats, weekDeadline, weekNumberOf } from './lib';
+import { applyDailyToDetails, assignedClassName, autoGeneralComment, DAILY_FIELDS, dailyLines, dailyTotals, calcScore, classAvg, classCoverage, classFacts, classGroup, classIdFromAssigned, cleanLogDetail, clsOf, decliningClasses, knownStudentNames, schoolTrend, studentViolationStats, commentFacts, compareAvg, deadlineInfo, detailsDiff, downloadBlob, dropLegacyWhenSplit, dutyMonitored, BAN_THI_DUA_ZALO_URL, DUTY_CLASSES, DUTY_WEEKS, emptyDetails, emptyState, findDutyHolder, gateDuty, groupLabel, hocTapLines, legacyMixedClusters, logScoreIds, monthBlockOf, monthLabel, neNepLines, notSubmittedClasses, nowStr, safeFilename, sectionSums, stamp, toCsv, uid, validateDetails, validateImportedState, violationStats, weekDeadline, weekNumberOf } from './lib';
 const LOGO_SRC = `${import.meta.env.BASE_URL}logo-192.png`;
 import AuthScreen from './AuthScreen';
 import { addCodoFromRequest, deleteCodoRequest, deleteProfile, ensureProfile, fetchHistory, fetchHistoryData, fetchSharedState, getAccessToken, isSupabaseConfigured, listCodoRequests, listProfiles, saveSharedState, submitCodoForm, supabase, updateProfile, type CodoRequest } from './supabase';
@@ -1272,7 +1272,7 @@ export default function App() {
           <div><header className="top"><div className="top-inner"><div className="brand"><img src={LOGO_SRC} width={56} height={56} alt="Logo Đoàn trường THPT Hùng Vương" className="logo" /><div className="brand-text"><p className="school">ĐOÀN TRƯỜNG THPT HÙNG VƯƠNG - QUẢNG PHÚ</p><h1>HỆ THỐNG THI ĐUA CỜ ĐỎ</h1><Clock /></div></div></div></header>
           <main className="wrap"><div className="card"><h2>Tài khoản của bạn đã bị từ chối</h2>
           <p>Xin chào <b>{profile.full_name}</b> ({profile.email}). Ban thi đua đã từ chối tài khoản này{profile.reject_reason ? ` — lý do: ${profile.reject_reason}` : ''}. Bạn liên hệ Ban thi đua để biết thêm nhé.</p>
-          <div className="row"><button className="btn grey" type="button" onClick={handleSignOut}>Đăng xuất</button></div></div></main><AppFooter /></div>
+          <div className="row"><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a><button className="btn grey" type="button" onClick={handleSignOut}>Đăng xuất</button></div></div></main><AppFooter /></div>
         );
       }
       if (authUser && profile && (profile.status === 'pending' || profile.status === 'disabled')) {
@@ -1282,7 +1282,7 @@ export default function App() {
           <div><header className="top"><div className="top-inner"><div className="brand"><img src={LOGO_SRC} width={56} height={56} alt="Logo Đoàn trường THPT Hùng Vương" className="logo" /><div className="brand-text"><p className="school">ĐOÀN TRƯỜNG THPT HÙNG VƯƠNG - QUẢNG PHÚ</p><h1>HỆ THỐNG THI ĐUA CỜ ĐỎ</h1><Clock /></div></div></div></header>
           <main className="wrap"><div className="card"><h2>{profile.status === 'pending' ? 'Tài khoản đang chờ Ban thi đua duyệt' : 'Tài khoản đã bị khóa'}</h2>
           <p>Xin chào <b>{profile.full_name}</b> ({profile.email}). {profile.status === 'pending' ? 'Tài khoản của bạn đang chờ Ban thi đua duyệt. Sau khi được duyệt, bạn đăng nhập lại là vào được hệ thống.' : 'Tài khoản của bạn đã bị Ban thi đua khóa. Bạn liên hệ Ban thi đua để được mở lại.'}</p>
-          <div className="row"><button className="btn grey" type="button" onClick={handleSignOut}>Đăng xuất</button></div></div>
+          <div className="row"><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a><button className="btn grey" type="button" onClick={handleSignOut}>Đăng xuất</button></div></div>
           {profile.status === 'pending' && (profile.role === 'codo' || profile.role === 'viewer') && (
             <div className="card"><h2>Hoàn thiện thông tin của bạn</h2>
             <p>{!profile.assigned_class_id
@@ -1391,6 +1391,7 @@ export default function App() {
           <div className="header-menu" role="menu">
             <div className="menu-who"><b>{session.name}</b><span>{roleLabel}</span></div>
             {showInstall && <button type="button" onClick={() => { setMenuOpen(false); installApp(); }}>Cài app</button>}
+            <button type="button" onClick={() => { setMenuOpen(false); window.open(BAN_THI_DUA_ZALO_URL, '_blank', 'noopener,noreferrer'); }}>Liên hệ Ban thi đua qua Zalo</button>
             <button type="button" onClick={() => { setMenuOpen(false); handleSignOut(); }}>{isSupabaseConfigured ? 'Đăng xuất' : 'Đổi vai trò'}</button>
           </div>
         </>)}
@@ -2183,14 +2184,14 @@ function CodoForm() {
   }
   return (
     <div className="card"><h2>Form thông tin cờ đỏ</h2>
-      {done ? <p>Đã gửi thông tin. Ban thi đua sẽ thêm tài khoản cho bạn; khi được báo xong, bạn đăng nhập bằng Gmail và mật khẩu vừa nhập nhé.</p> : <>
+      {done ? <><p>Đã gửi thông tin. Ban thi đua sẽ thêm tài khoản cho bạn; khi được báo xong, bạn đăng nhập bằng Gmail và mật khẩu vừa nhập nhé.</p><div className="row"><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a></div></> : <>
       <p>Bạn nhập thông tin để Ban thi đua thêm tài khoản cờ đỏ cho bạn. Không cần đăng ký hay xác nhận email.</p>
       <label>Họ và tên<input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Vd: Nguyễn Văn A" /></label>
       <label>Lớp<select value={cls} onChange={e => setCls(e.target.value)}><option value="">— Chọn lớp —</option>{DUTY_CLASSES.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
       <label>Gmail<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="ten@gmail.com" /></label>
       <label>Mật khẩu<input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Ít nhất 6 ký tự" /></label>
       {note && <div className="err">{note}</div>}
-      <div className="row" style={{ marginTop: 8 }}><button className="btn green" type="button" disabled={busy} onClick={() => void submit()}>{busy ? 'Đang gửi…' : 'Gửi thông tin'}</button></div>
+      <div className="row" style={{ marginTop: 8 }}><button className="btn green" type="button" disabled={busy} onClick={() => void submit()}>{busy ? 'Đang gửi…' : 'Gửi thông tin'}</button><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a></div>
       </>}
     </div>
   );
