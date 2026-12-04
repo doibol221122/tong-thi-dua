@@ -3,7 +3,7 @@ import type { AppState, ClassGroup, ClassItem, DailyEntry, Details, ExtraLine, R
 import { applyDailyToDetails, assignedClassName, autoGeneralComment, DAILY_FIELDS, dailyLines, dailyTotals, calcScore, classAvg, classCoverage, classFacts, classGroup, classIdFromAssigned, cleanLogDetail, clsOf, decliningClasses, knownStudentNames, schoolTrend, studentViolationStats, commentFacts, compareAvg, deadlineInfo, detailsDiff, downloadBlob, dropLegacyWhenSplit, dutyMonitored, BAN_THI_DUA_ZALO_URL, DUTY_CLASSES, DUTY_WEEKS, emptyDetails, emptyState, findDutyHolder, gateDuty, groupLabel, hocTapLines, legacyMixedClusters, logScoreIds, monthBlockOf, monthLabel, neNepLines, notSubmittedClasses, nowStr, safeFilename, sectionSums, stamp, toCsv, uid, validateDetails, validateImportedState, violationStats, weekDeadline, weekNumberOf } from './lib';
 const LOGO_SRC = `${import.meta.env.BASE_URL}logo-192.png`;
 import AuthScreen from './AuthScreen';
-import { addCodoFromRequest, deleteCodoRequest, deleteProfile, ensureProfile, fetchHistory, fetchHistoryData, fetchSharedState, getAccessToken, isSupabaseConfigured, listCodoRequests, listProfiles, saveSharedState, submitCodoForm, supabase, updateProfile, type CodoRequest } from './supabase';
+import { deleteProfile, ensureProfile, fetchHistory, fetchHistoryData, fetchSharedState, getAccessToken, isSupabaseConfigured, listProfiles, saveSharedState, supabase, updateProfile } from './supabase';
 import type { HistoryVersion, Profile } from './supabase';
 
 // Sự kiện trình duyệt báo app web cài được (beforeinstallprompt).
@@ -1311,7 +1311,7 @@ export default function App() {
       }
       return (
         <div><header className="top"><div className="top-inner"><div className="brand"><img src={LOGO_SRC} width={56} height={56} alt="Logo Đoàn trường THPT Hùng Vương" className="logo" /><div className="brand-text"><p className="school">ĐOÀN TRƯỜNG THPT HÙNG VƯƠNG - QUẢNG PHÚ</p><h1>HỆ THỐNG THI ĐUA CỜ ĐỎ</h1><Clock /></div></div></div></header>
-        <main className="wrap">{new URLSearchParams(window.location.search).get('form') === 'co-do' ? <CodoForm /> : <AuthScreen initialMode={recoveryMode ? 'reset' : undefined} onRecoveryDone={() => setRecoveryMode(false)} onNotice={setMsg} />}{profileErr && <div className="err">{profileErr}</div>}{authErr && <div className="err">{authErr}</div>}{msg && <div className="ok">{msg}</div>}</main><AppFooter /></div>
+        <main className="wrap"><AuthScreen initialMode={recoveryMode ? 'reset' : undefined} onRecoveryDone={() => setRecoveryMode(false)} onNotice={setMsg} />{profileErr && <div className="err">{profileErr}</div>}{authErr && <div className="err">{authErr}</div>}{msg && <div className="ok">{msg}</div>}</main><AppFooter /></div>
       );
     }
     // --- Chế độ cũ (chưa cấu hình Supabase): chọn vai trò, dữ liệu trên máy này ---
@@ -2169,34 +2169,6 @@ function ScoreForm(props: {
 }
 
 
-function CodoForm() {
-  const [name, setName] = useState(''); const [cls, setCls] = useState(() => (new URLSearchParams(window.location.search).get('lop') ?? '').trim().toUpperCase());
-  const [email, setEmail] = useState(''); const [pass, setPass] = useState(''); const [note, setNote] = useState(''); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
-  async function submit() {
-    if (!name.trim()) { setNote('Bạn nhập họ và tên nhé.'); return; }
-    if (!cls) { setNote('Bạn chọn lớp của mình nhé.'); return; }
-    if (!email.trim()) { setNote('Bạn nhập Gmail nhé.'); return; }
-    if (pass.length < 6) { setNote('Mật khẩu cần ít nhất 6 ký tự.'); return; }
-    setBusy(true); setNote('');
-    try { await submitCodoForm({ fullName: name.trim(), className: cls, email: email.trim(), password: pass }); setDone(true); }
-    catch (e) { setNote(e instanceof Error ? e.message : 'Chưa gửi được thông tin. Thử lại nhé.'); }
-    finally { setBusy(false); }
-  }
-  return (
-    <div className="card"><h2>Form thông tin cờ đỏ</h2>
-      {done ? <><p>Đã gửi thông tin. Ban thi đua sẽ thêm tài khoản cho bạn; khi được báo xong, bạn đăng nhập bằng Gmail và mật khẩu vừa nhập nhé.</p><div className="row"><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a></div></> : <>
-      <p>Bạn nhập thông tin để Ban thi đua thêm tài khoản cờ đỏ cho bạn. Không cần đăng ký hay xác nhận email.</p>
-      <label>Họ và tên<input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Vd: Nguyễn Văn A" /></label>
-      <label>Lớp<select value={cls} onChange={e => setCls(e.target.value)}><option value="">— Chọn lớp —</option>{DUTY_CLASSES.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
-      <label>Gmail<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="ten@gmail.com" /></label>
-      <label>Mật khẩu<input type="password" value={pass} onChange={e => setPass(e.target.value)} placeholder="Ít nhất 6 ký tự" /></label>
-      {note && <div className="err">{note}</div>}
-      <div className="row" style={{ marginTop: 8 }}><button className="btn green" type="button" disabled={busy} onClick={() => void submit()}>{busy ? 'Đang gửi…' : 'Gửi thông tin'}</button><a className="btn zalo" href={BAN_THI_DUA_ZALO_URL} target="_blank" rel="noreferrer">Liên hệ Ban thi đua qua Zalo</a></div>
-      </>}
-    </div>
-  );
-}
-
 function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson, profiles, onProfilePatch, onProfileDelete, onRefreshProfiles, onConfirm }: {
   state: AppState; setState: (s: AppState) => void; session: { role: Role; name: string; id?: string; email?: string };
   onLog: (a: string, d: string) => void; onExportJson: () => void; onImportJson: (f: File) => void;
@@ -2244,14 +2216,6 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
   const openWeek = state.weeks.find(w => w.id === openWeekId);
   // Hồ sơ của mục tài khoản đang mở (codo = cờ đỏ, viewer = GVCN, admin = Ban thi đua).
   const [profileSearch, setProfileSearch] = useState(''); const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
-  const [codoLinkClass, setCodoLinkClass] = useState(''); const [codoLinkNote, setCodoLinkNote] = useState('');
-  function copyCodoLink() {
-    const clsName = state.classes.find(c => c.id === codoLinkClass)?.name ?? '';
-    const link = `${window.location.origin}/?form=co-do${clsName ? `&lop=${encodeURIComponent(clsName)}` : ''}`;
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(link).then(() => setCodoLinkNote(`Đã chép link form cờ đỏ${clsName ? ` lớp ${clsName}` : ''}. Gửi link cho cờ đỏ, bạn ấy tự nhập Họ và tên, Lớp, Gmail, Mật khẩu; thầy bấm Thêm tài khoản ở dưới là xong, cờ đỏ không cần đăng ký.`)).catch(() => setCodoLinkNote(`Không chép được tự động — link form cờ đỏ: ${link}`));
-    } else setCodoLinkNote(`Link form cờ đỏ: ${link}`);
-  }
   const profileQuery = profileSearch.trim().toLocaleLowerCase('vi-VN');
   const sectionProfiles = profiles.filter(p => section === 'codo' ? p.role === 'codo' : section === 'gvcn' ? p.role === 'viewer' : p.role === 'admin').filter(p => !profileQuery || `${p.full_name} ${p.email} ${assignedClassName(p.assigned_class_id, state.classes) ?? ''}`.toLocaleLowerCase('vi-VN').includes(profileQuery));
   function copyInvite() {
@@ -2261,22 +2225,6 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(link).then(() => setInviteNote(`Đã chép link mời GVCN lớp ${clsName}. Gửi link cho GVCN, họ đăng ký rồi bạn bấm Duyệt ở mục Tài khoản là xong.`)).catch(() => setInviteNote(`Không chép được tự động — link mời lớp ${clsName}: ${link}`));
     } else setInviteNote(`Link mời lớp ${clsName}: ${link}`);
-  }
-  const [codoReqs, setCodoReqs] = useState<CodoRequest[]>([]); const [codoReqNote, setCodoReqNote] = useState('');
-  async function loadCodoReqs(keepNote = false) {
-    try { setCodoReqs(await listCodoRequests()); if (!keepNote) setCodoReqNote(''); }
-    catch (e) { setCodoReqNote(e instanceof Error ? e.message : 'Không đọc được danh sách cờ đỏ gửi.'); }
-  }
-  useEffect(() => { if (section === 'codo' && isSupabaseConfigured) void loadCodoReqs(); }, [section]);
-  async function addCodo(req: CodoRequest) {
-    const cls = state.classes.find(c => c.name === req.class_name);
-    if (!cls) { setCodoReqNote(`Không thấy lớp ${req.class_name} trong danh sách lớp.`); return; }
-    try {
-      await addCodoFromRequest(req.id, cls.id);
-      onLog('Thêm tài khoản cờ đỏ', `${req.full_name} — Lớp ${req.class_name} (${req.email})`);
-      setCodoReqNote(`Đã thêm tài khoản cờ đỏ ${req.full_name} — Lớp ${req.class_name}.`);
-      await loadCodoReqs(true); onRefreshProfiles();
-    } catch (e) { setCodoReqNote(e instanceof Error ? e.message : 'Không thêm được tài khoản cờ đỏ.'); }
   }
   const isAdmin = session.role === 'admin';
   if (!isAdmin) return <div className="card"><h2>Quản lý</h2><p>Chỉ Ban thi đua mới quản lý tuần, lớp, cờ đỏ và cài đặt.</p></div>;
@@ -2293,16 +2241,6 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
         {profileQuery && sectionProfiles.length === 0 && <p>Không tìm thấy tài khoản phù hợp.</p>}
         {isSupabaseConfigured && (
           <>
-            {section === 'codo' && <div className="card" style={{ marginTop: 10 }}><h3>Gửi form cho cờ đỏ</h3>
-              <p>Chép link rồi gửi cho cờ đỏ: bạn ấy mở link là vào thẳng form để tự nhập Họ và tên, Lớp, Gmail, Mật khẩu. Thông tin gửi về hiện ở mục dưới, Ban thi đua bấm Thêm tài khoản là cờ đỏ đăng nhập được ngay.</p>
-              <div className="row"><select value={codoLinkClass} onChange={e => setCodoLinkClass(e.target.value)}><option value="">— Mọi lớp —</option>{state.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="btn green" type="button" onClick={copyCodoLink}>Chép link form cờ đỏ</button></div>
-              {codoLinkNote && <p>{codoLinkNote}</p>}
-            </div>}
-            {section === 'codo' && <div className="card" style={{ marginTop: 10 }}><h3>Thông tin cờ đỏ đã gửi ({codoReqs.length})</h3>
-              {codoReqNote && <p>{codoReqNote}</p>}
-              {codoReqs.length === 0 && <p>Chưa có cờ đỏ nào gửi thông tin.</p>}
-              {codoReqs.map(r => <div key={r.id} className="row" style={{ justifyContent: 'space-between' }}><span><b>{r.full_name}</b> — Lớp {r.class_name} — {r.email}</span><span className="row"><button className="btn green" type="button" onClick={() => void addCodo(r)}>Thêm tài khoản</button><button className="btn grey" type="button" onClick={() => void deleteCodoRequest(r.id).then(() => loadCodoReqs())}>Xóa</button></span></div>)}
-            </div>}
             <div className="row"><button className="btn ghost" type="button" onClick={onRefreshProfiles}>Làm mới danh sách</button></div>
             {sectionProfiles.length === 0 && !profileQuery && <p>Chưa có tài khoản nào trong mục này.</p>}
             {sectionProfiles.map(p => {

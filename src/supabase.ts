@@ -45,37 +45,6 @@ export async function getAccessToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
-export interface CodoRequest { id: string; full_name: string; class_name: string; email: string; created_at: string; }
-
-// Cờ đỏ gửi thông tin qua form (không cần đăng nhập/đăng ký).
-export async function submitCodoForm(input: { fullName: string; className: string; email: string; password: string }): Promise<void> {
-  const res = await fetch('/api/codo-form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
-  const data = await res.json().catch(() => null) as { error?: string } | null;
-  if (!res.ok) throw new Error(data?.error || 'Chưa gửi được thông tin. Thử lại nhé.');
-}
-
-async function codoApi(path: string, init?: RequestInit): Promise<{ error?: string; requests?: CodoRequest[] }> {
-  const token = await getAccessToken();
-  if (!token) throw new Error('Chưa đăng nhập.');
-  const res = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) } });
-  const data = await res.json().catch(() => null) as { error?: string; requests?: CodoRequest[] } | null;
-  if (!res.ok) throw new Error(data?.error || 'Có lỗi xảy ra. Thử lại nhé.');
-  return data ?? {};
-}
-
-export async function listCodoRequests(): Promise<CodoRequest[]> {
-  const data = await codoApi('/api/codo-form');
-  return data.requests ?? [];
-}
-
-export async function deleteCodoRequest(id: string): Promise<void> {
-  await codoApi(`/api/codo-form?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-}
-
-export async function addCodoFromRequest(requestId: string, classId: string): Promise<void> {
-  await codoApi('/api/create-codo', { method: 'POST', body: JSON.stringify({ requestId, classId }) });
-}
-
 export async function fetchProfile(userId: string): Promise<Profile | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
