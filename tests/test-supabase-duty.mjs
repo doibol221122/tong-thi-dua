@@ -30,10 +30,12 @@ async function loginAs(page, email, password) {
   stub.seedProfile({ user: codo, role: 'codo', status: 'active', assigned_class_id: 'c0', assigned_week_id: null });
   const { ctx, page } = await newSbPage(browser, stub);
   await loginAs(page, 'codo@example.com', 'matkhau1');
-  await waitText(page, 'Trực lớp 10B5');
+  await waitText(page, 'Chọn lớp trực — Tuần 05');
   let t = await page.locator('body').innerText();
-  ok(t.includes('Trực lớp 10B5'), 'duty-A: chip header "Trực lớp 10B5" (phân công roster tuần 05)');
-  ok(t.includes('Bạn đang nhập cho lớp 10B5 (lớp bạn trực) — Tuần 05.'), 'duty-A: banner "Bạn đang nhập cho lớp 10B5 (lớp bạn trực) — Tuần 05"');
+  ok(t.includes('Chọn lớp trực — Tuần 05'), 'duty-A: cờ đỏ vào thẳng màn chọn lớp trực');
+  await page.locator('main select').selectOption('c4'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await page.waitForTimeout(500);
+  t = await page.locator('body').innerText();
+  ok(t.includes('Bạn đang nhập cho lớp 10B5 — Tuần 05.'), 'duty-A: banner "Bạn đang nhập cho lớp 10B5 — Tuần 05"');
   // Cờ đỏ chỉ thấy 2 tab Nhập điểm + Xếp hạng (không có Tổng quan/Quản lý/
   // Lịch sử) và vào thẳng Nhập điểm của lớp trực.
   const tabs = await page.locator('.tabs button').allInnerTexts();
@@ -44,7 +46,6 @@ async function loginAs(page, email, password) {
   // trong ô "Tìm lớp" (chỉ liệt kê đúng lớp mình trực).
   // (Ô <select> chọn lớp bị ẩn bằng CSS — người dùng chọn lớp bằng nút
   // "10B5" trong hàng nút lớp.)
-  await page.locator('.class-btns button', { hasText: '10B5' }).click();
   await waitText(page, 'Phiếu bị trả lại — lý do: Thiếu số liệu giờ Khá.');
   ok(true, 'duty-A: Nhập điểm hiện banner "Phiếu bị trả lại" đúng lý do');
   ok((await page.getByRole('button', { name: 'Đổi lớp trực' }).count()) === 1, 'duty-A: có nút "Đổi lớp trực"');
@@ -62,9 +63,9 @@ async function loginAs(page, email, password) {
   await page.locator('main select').selectOption('c1'); // 10B2
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click();
-  await waitText(page, 'Trực lớp 10B2');
+  await waitText(page, 'Bạn đang nhập cho lớp 10B2');
   t = await page.locator('body').innerText();
-  ok(t.includes('Trực lớp 10B2'), 'duty-A: chọn 10B2 -> chip đổi thành "Trực lớp 10B2"');
+  ok(t.includes('Bạn đang nhập cho lớp 10B2'), 'duty-A: chọn 10B2 -> banner lớp đang nhập 10B2');
   // Lưu lên máy chủ chạy sau debounce ~1s: chờ remote tăng version (tối đa 10s).
   for (let i = 0; i < 20 && stub.appState.version <= before; i++) await new Promise(r => setTimeout(r, 500));
   const mine = stub.appState.data.roster.filter(r => r.name === 'Nguyễn Văn A' && r.weekId === 'w5');
@@ -88,7 +89,7 @@ async function loginAs(page, email, password) {
   await page.getByRole('button', { name: 'Hủy' }).click();
   await page.waitForTimeout(400);
   t = await page.locator('body').innerText();
-  ok(t.includes('Trực lớp 10B2'), 'duty-A: bấm Hủy -> vẫn trực lớp 10B2 đã chọn trước đó');
+  ok(t.includes('Bạn đang nhập cho lớp 10B2'), 'duty-A: bấm Hủy -> vẫn nhập lớp 10B2 đã chọn trước đó');
   if (stub.unhandled.length) { console.log('UNHANDLED: ' + JSON.stringify(stub.unhandled)); fails.push('duty-A: có request supabase không được stub'); }
   await ctx.close();
 }
@@ -109,8 +110,8 @@ async function loginAs(page, email, password) {
   await page.locator('main select').selectOption('c1'); // 10B2
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click();
-  await waitText(page, 'Trực lớp 10B2');
-  ok((await page.locator('body').innerText()).includes('Trực lớp 10B2'), 'duty-B: chọn 10B2 -> chip đổi thành "Trực lớp 10B2"');
+  await waitText(page, 'Bạn đang nhập cho lớp 10B2');
+  ok((await page.locator('body').innerText()).includes('Bạn đang nhập cho lớp 10B2'), 'duty-B: chọn 10B2 -> banner lớp đang nhập 10B2');
   if (stub.unhandled.length) { console.log('UNHANDLED: ' + JSON.stringify(stub.unhandled)); fails.push('duty-B: có request supabase không được stub'); }
   await ctx.close();
 }

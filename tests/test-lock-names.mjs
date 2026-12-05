@@ -31,6 +31,7 @@ async function newPage(seed, session) {
 // ---- A: tên HS theo mục + vắng tự tính (cờ đỏ, phiếu bị trả lại 10B5) ----
 {
   const { ctx, page } = await newPage(seedDuty, { role: 'codo', name: 'Nguyễn Văn A' });
+  await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await page.waitForTimeout(500);
   let t = await page.locator('main').innerText();
   ok(t.includes('Bị trả lại'), 'A: cờ đỏ mở phiếu bị trả lại của 10B5');
   // Ô tên HS chỉ hiện khi mục có lượt vi phạm (Nhuộm tóc = 1).
@@ -81,12 +82,10 @@ async function newPage(seed, session) {
 // ---- B: phiếu đã duyệt bị khóa với cờ đỏ ----
 {
   const { ctx, page } = await newPage(seedLock, { role: 'codo', name: 'Nguyễn Văn A' });
+  await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c0'); await page.waitForTimeout(300);
   let t = await page.locator('main').innerText();
-  ok(t.includes('Phiếu này bạn không được sửa'), 'B: phiếu đã duyệt hiện cảnh báo không được sửa');
-  ok(await page.getByRole('button', { name: 'Lưu nháp' }).isDisabled(), 'B: nút Lưu nháp bị khóa');
-  ok(await page.getByRole('button', { name: 'Lưu & nộp phiếu từng lớp' }).isDisabled(), 'B: nút Lưu & nộp bị khóa');
-  ok(await page.getByRole('button', { name: 'Chép số liệu tuần trước' }).isDisabled(), 'B: nút Chép số liệu tuần trước bị khóa');
-  ok(await page.getByLabel('Đi muộn', { exact: true }).isDisabled(), 'B: ô nhập vi phạm bị khóa');
+  ok(t.includes('phiếu đã khóa, không nhập lại được'), 'B: phiếu đã duyệt hiện cảnh báo phiếu đã khóa');
+  ok(await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).isDisabled(), 'B: nút bắt đầu nhập bị khóa');
   await ctx.close();
 }
 
@@ -101,8 +100,8 @@ async function newPage(seed, session) {
   await sel.selectOption({ label: '10B3' });
   await page.waitForTimeout(300);
   let t = await page.locator('main').innerText();
-  ok(t.includes('đã có cờ đỏ Trần Thị B trực tuần này'), 'C: chọn lớp đã có cờ đỏ khác -> báo đã có người trực');
-  ok(await confirm.isDisabled(), 'C: chọn lớp đã có cờ đỏ khác -> nút xác nhận bị khóa');
+  ok(t.includes('đã có phiếu Đã gửi — phiếu đã khóa'), 'C: chọn lớp đã nộp phiếu -> báo phiếu đã khóa');
+  ok(await confirm.isDisabled(), 'C: chọn lớp đã nộp phiếu -> nút xác nhận bị khóa');
   await sel.selectOption({ label: '10B4' });
   await page.waitForTimeout(300);
   t = await page.locator('main').innerText();

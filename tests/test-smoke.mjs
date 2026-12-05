@@ -70,9 +70,7 @@ async function newPage(seed, session) {
   await page.getByRole('button', { name: 'Tài khoản cờ đỏ', exact: true }).click();
   await page.waitForTimeout(400);
   t = await page.locator('main').innerText();
-  ok(t.includes('Lịch trực cờ đỏ'), 'admin: mục cờ đỏ có thẻ Lịch trực cờ đỏ');
-  const rows = await page.locator('main table tbody tr').count();
-  ok(rows >= 17, 'admin: bảng lịch trực có 17 hàng tuần (có ' + rows + ')');
+  ok(!t.includes('Lịch trực cờ đỏ'), 'admin: không còn thẻ Lịch trực (đã bỏ phân công)');
   // Mời GVCN ở mục Tài khoản GVCN.
   await page.getByRole('button', { name: 'Tài khoản GVCN', exact: true }).click();
   await page.waitForTimeout(400);
@@ -86,9 +84,9 @@ async function newPage(seed, session) {
 // ---- Cờ đỏ tự chọn (seed-duty: đã gán 10B5) ----
 {
   const { ctx, page } = await newPage(seedDuty, { role: 'codo', name: 'Nguyễn Văn A' });
+  await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await page.waitForTimeout(500);
   let t = await page.locator('body').innerText();
-  ok(t.includes('Trực lớp 10B5'), 'codo: chip Trực lớp 10B5');
-  ok(t.includes('lớp bạn trực'), 'codo: banner lớp bạn trực');
+  ok(t.includes('Bạn đang nhập cho lớp 10B5'), 'codo: banner lớp đang nhập 10B5');
   // Phiếu w5 c4 (10B5) trong seed-duty đang Bị trả lại — cờ đỏ phải thấy ngay.
   ok(t.includes('Phiếu bị trả lại'), 'codo: Nhập điểm hiện banner "Phiếu bị trả lại"');
   ok(t.includes('Thiếu số liệu giờ Khá'), 'codo: banner hiện đúng lý do trả lại');

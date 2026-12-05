@@ -29,13 +29,11 @@ function seedCtx(page, session) {
   await seedCtx(page, { role: 'codo', name: 'Nguyễn Văn A' });
   await page.goto('http://localhost:4177/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
+  await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c0'); await page.waitForTimeout(300);
   let t = await page.locator('main').innerText();
-  ok(t.includes('đã chốt sổ'), 'closed: cờ đỏ thấy dòng báo tuần đã chốt sổ');
+  ok(t.includes('phiếu đã khóa'), 'closed: cờ đỏ thấy dòng báo phiếu đã khóa ở tuần chốt sổ');
   ok(t.includes('không nhập lại được'), 'closed: dòng báo ghi rõ không nhập lại được');
-  ok(await page.getByRole('button', { name: 'Lưu & nộp phiếu từng lớp' }).isDisabled(), 'closed: nút Lưu & nộp bị khóa');
-  ok(await page.getByRole('button', { name: 'Lưu nháp' }).isDisabled(), 'closed: nút Lưu nháp bị khóa');
-  ok(await page.getByRole('button', { name: 'Chép số liệu tuần trước' }).isDisabled(), 'closed: nút Chép số liệu tuần trước bị khóa');
-  ok(await page.locator('main input[type=number]').first().isDisabled(), 'closed: ô nhập số bị khóa');
+  ok(await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).isDisabled(), 'closed: nút bắt đầu nhập bị khóa');
   await ctx.close();
 }
 

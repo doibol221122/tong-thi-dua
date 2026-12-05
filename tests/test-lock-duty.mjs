@@ -32,7 +32,8 @@ async function loginAs(name) {
 
 // --- Cờ đỏ B (trực 10B2, tuần 5) ---
 const b = await loginAs('Trần Thị B');
-ok((await b.page.locator('body').innerText()).includes('Trực lớp 10B2'), 'B: tự mở đúng lớp trực 10B2 (chip Trực lớp 10B2)');
+await b.page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c1'); await b.page.waitForTimeout(300); await b.page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await b.page.waitForTimeout(500);
+ok((await b.page.locator('body').innerText()).includes('Bạn đang nhập cho lớp 10B2'), 'B: chọn lớp 10B2 để nhập');
 ok(await b.page.getByRole('button', { name: 'Lưu nháp' }).isEnabled(), 'B: phiếu lớp mình trực thì Lưu nháp bấm được');
 ok(!(await b.page.getByText('đang có cờ đỏ').count()), 'B: phiếu lớp mình trực thì không có cảnh báo khóa');
 
@@ -41,8 +42,12 @@ await b.page.getByRole('button', { name: 'Đổi lớp trực' }).click();
 await b.page.waitForTimeout(400);
 await b.page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4');
 await b.page.waitForTimeout(300);
-ok(await b.page.getByText('đã có cờ đỏ Nguyễn Văn A trực tuần này').count() === 1, 'DutyPicker: chọn 10B5 đã có người trực -> nêu tên Nguyễn Văn A');
-ok(await b.page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).isDisabled(), 'DutyPicker: chọn lớp đã có người trực -> nút xác nhận bị khóa');
+ok(await b.page.getByText('đã có phiếu Bị trả lại').count() === 1, 'DutyPicker: chọn 10B5 đã có phiếu của cờ đỏ khác -> báo đã có phiếu');
+await b.page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await b.page.waitForTimeout(500);
+await b.page.getByRole('button', { name: 'Lưu nháp' }).click(); await b.page.waitForTimeout(500);
+ok((await b.page.locator('body').innerText()).includes('Vui lòng liên hệ Ban thi đua để được xử lí!'), 'Lưu phiếu lớp đã có cờ đỏ khác nhập -> hiện hộp thoại liên hệ Ban thi đua');
+await b.page.getByRole('button', { name: 'Đã hiểu' }).click(); await b.page.waitForTimeout(300);
+await b.page.getByRole('button', { name: 'Đổi lớp trực' }).click(); await b.page.waitForTimeout(400);
 // Chọn 10B3 (đã có phiếu Chờ duyệt) -> khóa phiếu.
 await b.page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c2');
 await b.page.waitForTimeout(300);
@@ -59,7 +64,8 @@ await b.ctx.close();
 
 // --- Cờ đỏ A (trực 10B5, tuần 5): chính mình giữ thì không bị khóa ---
 const a = await loginAs('Nguyễn Văn A');
-ok((await a.page.locator('body').innerText()).includes('Trực lớp 10B5'), 'A: tự mở đúng lớp trực 10B5');
+await a.page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await a.page.waitForTimeout(300); await a.page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await a.page.waitForTimeout(500);
+ok((await a.page.locator('body').innerText()).includes('Bạn đang nhập cho lớp 10B5'), 'A: chọn lớp 10B5 để nhập');
 ok(!(await a.page.getByText('đang có cờ đỏ').count()), 'A: phiếu lớp mình giữ thì không có cảnh báo khóa');
 ok(await a.page.getByRole('button', { name: 'Lưu nháp' }).isEnabled(), 'A: phiếu lớp mình giữ thì Lưu nháp bấm được');
 await a.ctx.close();

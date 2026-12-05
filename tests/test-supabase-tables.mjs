@@ -42,7 +42,8 @@ await ctxA.close();
 
 // --- Cờ đỏ: lưu nháp phiếu trực bằng PATCH scores ---
 const { ctx: ctxB, page: pageB } = await newSbPage(browser, stub, { seedSession: codo });
-await waitText(pageB, 'Trực lớp 10B5');
+await waitText(pageB, 'Chọn lớp trực');
+await pageB.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await pageB.waitForTimeout(300); await pageB.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await pageB.waitForTimeout(500);
 await pageB.waitForTimeout(500);
 const c4before = stub.tables.scores.find(s => s.class_id === 'c4');
 const vBefore = c4before?.version ?? 1;

@@ -34,10 +34,10 @@ async function rankTexts(page) {
 {
   const { ctx, page } = await newPage(seedDuty, { role: 'codo', name: 'Nguyễn Văn A' });
   ok(JSON.stringify(await tabNames(page)) === JSON.stringify(['Nhập điểm', 'Xếp hạng']), 'codo-tabs: cờ đỏ chỉ thấy 2 tab Nhập điểm + Xếp hạng (thấy: ' + (await tabNames(page)).join(' / ') + ')');
+  await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await page.waitForTimeout(500);
   let body = await page.locator('body').innerText();
   ok(body.includes('Phiếu bị trả lại') && body.includes('Thiếu số liệu giờ Khá'), 'codo-tabs: đăng nhập vẫn thấy banner trả phiếu ở Nhập điểm');
-  ok(body.includes('Trực lớp 10B5'), 'codo-tabs: chip header Trực lớp 10B5');
-  ok(body.includes('Bạn đang nhập cho lớp 10B5 (lớp bạn trực)'), 'codo-tabs: banner nhập lớp trực có "(lớp bạn trực)"');
+  ok(body.includes('Bạn đang nhập cho lớp 10B5'), 'codo-tabs: banner lớp đang nhập 10B5');
   // Xếp hạng tuần (mặc định): tuần 5 chỉ 10B1 duyệt.
   await page.getByRole('button', { name: 'Xếp hạng', exact: true }).click();
   await page.waitForTimeout(500);
@@ -103,8 +103,9 @@ async function rankTexts(page) {
   await page.getByRole('button', { name: 'Cờ đỏ trực' }).click();
   await page.waitForTimeout(800);
   ok(JSON.stringify(await tabNames(page)) === JSON.stringify(['Nhập điểm', 'Xếp hạng']), 'codo-tabs-guard: đổi sang cờ đỏ chỉ còn 2 tab');
+  await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await page.waitForTimeout(500);
   const body = await page.locator('body').innerText();
-  ok(body.includes('Phiếu bị trả lại'), 'codo-tabs-guard: sau khi đổi vai trò, Nhập điểm mở ngay với banner trả phiếu (không trang trắng)');
+  ok(body.includes('Phiếu bị trả lại'), 'codo-tabs-guard: sau khi đổi vai trò + chọn lớp, Nhập điểm hiện banner trả phiếu (không trang trắng)');
   await ctx.close();
 }
 

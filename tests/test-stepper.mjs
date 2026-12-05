@@ -18,6 +18,7 @@ await page.addInitScript(({ seed }) => {
 }, { seed: seedDuty });
 await page.goto('http://localhost:4177/', { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
+await page.locator('.card', { hasText: 'Chọn lớp trực' }).locator('select').selectOption('c4'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bắt đầu nhập điểm lớp này' }).click(); await page.waitForTimeout(500);
 
 // Hàng "Đi muộn" đang 0 lượt (phiếu bị trả lại của 10B5 chỉ có Nhuộm tóc = 1).
 const row = page.locator('.field', { hasText: 'Đi muộn' }).first();

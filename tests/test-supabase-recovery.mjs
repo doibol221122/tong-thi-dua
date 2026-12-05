@@ -94,9 +94,9 @@ stub.seedProfile({ user: codo, role: 'codo', status: 'active', assigned_class_id
   ok(t.includes('Email hoặc mật khẩu chưa đúng.'), 'recovery-C: đăng nhập bằng mật khẩu cũ báo sai');
   await page.locator('input[type="password"]').fill('matkhaumoi1');
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await waitText(page, 'Trực lớp 10B5');
+  await waitText(page, 'Chọn lớp trực');
   t = await page.locator('body').innerText();
-  ok(t.includes('Trực lớp 10B5'), 'recovery-C: đăng nhập bằng mật khẩu mới vào được app (cờ đỏ trực 10B5)');
+  ok(t.includes('Chọn lớp trực'), 'recovery-C: đăng nhập bằng mật khẩu mới vào được app (cờ đỏ chọn lớp trực)');
   await ctx.close();
 }
 
