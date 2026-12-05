@@ -226,6 +226,20 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   profileRef.current = profile;
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [notiToasts, setNotiToasts] = useState<{ id: string; text: string; kind: 'reg' | 'phieu'; classId: string }[]>([]);
+  const notiBaselineRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!session || session.role !== 'admin') return;
+    const items = notiItemsOf(state, profiles);
+    if (!notiBaselineRef.current) { notiBaselineRef.current = new Set(items.map(x => x.id)); return; }
+    const fresh = items.filter(x => !notiBaselineRef.current!.has(x.id));
+    if (!fresh.length) return;
+    fresh.forEach(x => notiBaselineRef.current!.add(x.id));
+    setNotiToasts(prev => [...fresh.map(x => ({ id: x.id, text: x.text, kind: x.kind, classId: x.classId })), ...prev].slice(0, 3));
+    if ('Notification' in window && Notification.permission === 'granted') fresh.forEach(x => { try { new Notification('Tổng Thi Đua', { body: x.text }); } catch { /* bỏ qua */ } });
+    const t = window.setTimeout(() => setNotiToasts(prev => prev.filter(x => !fresh.some(f => f.id === x.id))), 10000);
+    return () => window.clearTimeout(t);
+  }, [state, profiles, session]);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [profileErr, setProfileErr] = useState('');
   const [remoteLoaded, setRemoteLoaded] = useState(!isSupabaseConfigured);
@@ -443,6 +457,7 @@ export default function App() {
       if (document.hidden || !navigator.onLine) return;
       if (savePendingRef.current || syncStatus === 'error' || confirmOpenRef.current) return;
       try {
+        if (profile.role === 'admin') listProfiles().then(setProfiles).catch(() => undefined);
         const remote = await fetchSharedState();
         if (remote.data && remote.updatedAt && remote.updatedAt !== lastSavedAtRef.current && (!remoteUpdatedAtRef.current || remote.updatedAt > remoteUpdatedAtRef.current)) {
           const data = remote.data;
@@ -1425,7 +1440,7 @@ export default function App() {
           </div>
         ) : (<>
 
-        {tab === 'tong-quan' && <Overview state={state} week={week} role={session.role} assignment={assignment?.classId && assignment?.weekId ? { classId: assignment.classId, weekId: assignment.weekId, homeClassId: assignment.homeClassId ?? undefined, source: assignment.source } : undefined} homeClassId={classIdFromAssigned(profile?.assigned_class_id, state.classes) ?? undefined} onEnterScores={() => { if (assignment) { confirmDirtyAsync(() => { setWeekId(assignment.weekId); setClassId(assignment.classId); setTab('nhap-diem'); setDirty(false); }); } }} onGoTab={switchTab} onCopyReminder={copyReminder} onOpenClass={(cid: string) => { confirmDirtyAsync(() => { setWeekId(effectiveWeekId); setClassId(cid); setTab('nhap-diem'); setDirty(false); }); }} />}
+        {tab === 'tong-quan' && <Overview state={state} week={week} role={session.role} assignment={assignment?.classId && assignment?.weekId ? { classId: assignment.classId, weekId: assignment.weekId, homeClassId: assignment.homeClassId ?? undefined, source: assignment.source } : undefined} homeClassId={classIdFromAssigned(profile?.assigned_class_id, state.classes) ?? undefined} onEnterScores={() => { if (assignment) { confirmDirtyAsync(() => { setWeekId(assignment.weekId); setClassId(assignment.classId); setTab('nhap-diem'); setDirty(false); }); } }} profiles={profiles} onGoTab={switchTab} onCopyReminder={copyReminder} onOpenClass={(cid: string) => { confirmDirtyAsync(() => { setWeekId(effectiveWeekId); setClassId(cid); setTab('nhap-diem'); setDirty(false); }); }} />}
         {tab === 'nhap-diem' && (!week ? (
           <div className="card"><h2>Nhập điểm</h2><p>Chưa có tuần nào nên chưa nhập điểm được.</p>{session.role === 'admin' ? <><p>Tạo tuần đầu tiên để bắt đầu chấm thi đua nhé.</p><div className="row"><button className="btn" type="button" onClick={() => setTab('quan-ly')}>Sang tab Quản lý tạo tuần</button></div></> : <p>Nhờ Ban thi đua tạo tuần nhé.</p>}</div>
         ) : session.role === 'codo' && (!assignment || showDutyPicker) ? (
@@ -1542,6 +1557,7 @@ export default function App() {
         )}
         </>)}
       </main>
+      {notiToasts.length > 0 && <div className="noti-stack">{notiToasts.map(x => <button key={x.id} type="button" className="noti-toast" onClick={() => { setNotiToasts(prev => prev.filter(y => y.id !== x.id)); if (x.kind === 'reg') switchTab('quan-ly'); else { setClassId(x.classId); switchTab('nhap-diem'); } }}><b>Thông báo mới</b><span>{x.text}</span></button>)}</div>}
       <AppFooter />
       {confirmDlg && <ConfirmDialog dlg={confirmDlg} onClose={closeConfirm} />}
     </div>
@@ -1696,11 +1712,21 @@ function ClassProgressChart({ state, defaultClassId }: { state: AppState; defaul
   );
 }
 
-function Overview({ state, week, role, assignment, homeClassId, onEnterScores, onGoTab, onCopyReminder, onOpenClass }: {
+// Danh sách thông báo cho Ban thi đua: đăng ký mới + phiếu mới gửi (30 ngày gần nhất).
+function notiItemsOf(state: AppState, profiles?: Profile[]) {
+  const parseT = (v?: string) => { if (!v) return 0; const iso = Date.parse(v); if (!Number.isNaN(iso)) return iso; const m = v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] ?? 0), +(m[5] ?? 0)).getTime() : 0; };
+  const since = Date.now() - 30 * 24 * 3600 * 1000;
+  const regs = (profiles ?? []).filter(p => p.role !== 'admin' && parseT(p.created_at) >= since).map(p => ({ id: 'reg-' + p.id, time: parseT(p.created_at), text: `Đăng ký mới: ${p.full_name} — ${p.role === 'codo' ? 'Cờ đỏ' : 'Chỉ xem'}${assignedClassName(p.assigned_class_id, state.classes) ? ` lớp ${assignedClassName(p.assigned_class_id, state.classes)}` : ''} (${p.status === 'pending' ? 'chờ duyệt' : p.status === 'active' ? 'đã vào được' : p.status})`, kind: 'reg' as const, classId: '' }));
+  const phieu = state.scores.filter(sc => (sc.status === 'approved' || sc.status === 'submitted') && parseT(sc.submittedAt || sc.updatedAt) >= since).map(sc => ({ id: 'phieu-' + sc.id + '-' + (sc.submittedAt || sc.updatedAt || ''), time: parseT(sc.submittedAt || sc.updatedAt), text: `Phiếu mới: lớp ${state.classes.find(c => c.id === sc.classId)?.name ?? ''} — ${state.weeks.find(w => w.id === sc.weekId)?.label ?? ''}: ${calcScore(sc.details).final}đ${sc.submittedBy ? ` (gửi bởi ${sc.submittedBy})` : ''}`, kind: 'phieu' as const, classId: sc.classId }));
+  return [...regs, ...phieu].sort((a, b) => b.time - a.time).slice(0, 10);
+}
+
+function Overview({ state, week, role, assignment, homeClassId, profiles, onEnterScores, onGoTab, onCopyReminder, onOpenClass }: {
   state: AppState; week?: Week;
   role: Role;
   assignment?: { classId: string; weekId: string; homeClassId?: string; source?: 'roster' | 'profile' };
   homeClassId?: string;
+  profiles?: Profile[];
   onEnterScores: () => void;
   onGoTab?: (tab: string) => void;
   onCopyReminder?: () => void;
@@ -1781,8 +1807,22 @@ function Overview({ state, week, role, assignment, homeClassId, onEnterScores, o
   const studentStatsAll = studentViolationStats(state);
   const studentQuery = studentSearch.trim().toLocaleLowerCase('vi-VN');
   const studentStats = studentStatsAll.filter(x => !studentQuery || `${x.name} ${x.className} ${x.top.map(t => t.label).join(' ')}`.toLocaleLowerCase('vi-VN').includes(studentQuery)).slice(0, 10);
+  // Thông báo cho Ban thi đua trên màn hình chính: đăng ký mới + phiếu mới gửi.
+  const [notiSeen, setNotiSeen] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('tong-thi-dua-noti-seen-v1') || '[]'); } catch { return []; } });
+  const notiItems = notiItemsOf(state, profiles);
+  const notiUnread = notiItems.filter(x => !notiSeen.includes(x.id));
+  function markNotiSeen() { const next = [...new Set([...notiSeen, ...notiItems.map(x => x.id)])]; setNotiSeen(next); try { localStorage.setItem('tong-thi-dua-noti-seen-v1', JSON.stringify(next)); } catch { /* bỏ qua */ } }
   return (
     <div>
+      {role === 'admin' && (
+        <div className="card"><h2>Thông báo mới{notiUnread.length ? ` (${notiUnread.length})` : ''}</h2>
+          {notiItems.length === 0 ? <p>Không có thông báo mới.</p> : (<>
+            {notiItems.map(x => <div key={x.id} className="warn-row"><div>{notiSeen.includes(x.id) ? x.text : <b>{x.text}</b>}</div><div className="row">{x.kind === 'reg' ? <button className="btn ghost" type="button" onClick={() => onGoTab?.('quan-ly')}>Xem tài khoản</button> : <button className="btn ghost" type="button" onClick={() => onOpenClass?.(x.classId)}>Xem phiếu</button>}</div></div>)}
+            {notiUnread.length > 0 && <div className="row"><button className="btn ghost" type="button" onClick={markNotiSeen}>Đã xem tất cả</button></div>}
+            {'Notification' in window && Notification.permission === 'default' && <div className="row"><button className="btn ghost" type="button" onClick={() => { void Notification.requestPermission(); }}>Bật thông báo như Zalo/Messenger</button></div>}
+          </>)}
+        </div>
+      )}
       {myHomeClass && (
         <div className="card"><h2>Lớp của tôi — {myHomeClass.name}</h2>
           {!week ? <p>Chưa có tuần nào.</p> : !myHomeScore ? <p>{week.label}: lớp bạn chưa có phiếu.</p> : (
