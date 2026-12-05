@@ -269,6 +269,7 @@ export default function App() {
   const [pcdFilter, setPcdFilter] = useState('all');
   const [pcdSearch, setPcdSearch] = useState('');
   const [logAction, setLogAction] = useState('');
+  const [logActor, setLogActor] = useState('');
   const [rankGroup, setRankGroup] = useState<'all' | ClassGroup>('all');
   // Chế độ xếp hạng: theo tuần hay theo tháng (điểm trung bình tháng).
   const [rankMode, setRankMode] = useState<'week' | 'month'>('week');
@@ -1204,8 +1205,9 @@ export default function App() {
   // Cờ đỏ chỉ xem được hoạt động của chính mình trong nhật ký.
   const myLogs = useMemo(() => [...state.logs].reverse().filter(l => l.actor === session?.name), [state.logs, session?.name]);
   const logQuery = logSearch.trim().toLocaleLowerCase('vi-VN');
-  const logMatches = (l: { action: string; detail: string; actor: string; role: string; time: string }) => (!logAction || l.action === logAction) && (!logQuery || `${l.action} ${cleanLogDetail(l.detail)} ${l.actor} ${l.role} ${l.time}`.toLocaleLowerCase('vi-VN').includes(logQuery));
+  const logMatches = (l: { action: string; detail: string; actor: string; role: string; time: string }) => (!logActor || l.actor === logActor) && (!logAction || l.action === logAction) && (!logQuery || `${l.action} ${cleanLogDetail(l.detail)} ${l.actor} ${l.role} ${l.time}`.toLocaleLowerCase('vi-VN').includes(logQuery));
   const visibleLogs = [...state.logs].reverse().filter(logMatches);
+  const codoLogActors = [...state.logs.filter(l => l.role === 'Cờ đỏ').reduce((m, l) => m.set(l.actor, (m.get(l.actor) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const visibleMyLogs = myLogs.filter(logMatches);
   const filteredClasses = state.classes.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
   const visibleClasses = session?.role === 'codo' ? state.classes.filter(c => c.id === classId) : filteredClasses;
@@ -1478,6 +1480,7 @@ export default function App() {
         {tab === 'lich-su' && (
           <div className="card"><h2>Lịch sử hoạt động</h2>
           {(session.role === 'admin' || session.role === 'codo') && <div className="row"><input type="text" placeholder="Tìm nhanh lớp, tuần, người làm hoặc việc làm…" value={logSearch} onChange={e => setLogSearch(e.target.value)} aria-label="Tìm nhanh trong lịch sử" style={{ flex: 1, minWidth: 180 }} /><select aria-label="Lọc theo việc làm" value={logAction} onChange={e => setLogAction(e.target.value)} style={{ maxWidth: 220 }}><option value="">Tất cả việc làm</option>{[...new Set(state.logs.map(l => l.action))].sort((a, b) => a.localeCompare(b, 'vi')).map(a => <option key={a} value={a}>{a}</option>)}</select></div>}
+          {session.role === 'admin' && codoLogActors.length > 0 && <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}><span>Xem theo cờ đỏ:</span>{codoLogActors.map(([name, n]) => <button key={name} type="button" className={logActor === name ? 'btn' : 'btn ghost'} onClick={() => setLogActor(logActor === name ? '' : name)}>{name} ({n} việc)</button>)}{logActor && <button type="button" className="btn grey" onClick={() => setLogActor('')}>Xem tất cả</button>}</div>}
           {session.role === 'admin' ? (state.logs.length === 0 ? <p>Chưa có hoạt động nào.</p> : visibleLogs.length === 0 ? <p>Không tìm thấy hoạt động phù hợp.</p> : <>
             {isNarrow ? (
               <div className="log-list">{visibleLogs.map(l => <div key={l.id} className="log-item"><b>{l.action}</b>{cleanLogDetail(l.detail) ? ` — ${cleanLogDetail(l.detail)}` : ''}<div className="meta">{l.actor} • {l.role} • {l.time}</div></div>)}</div>
