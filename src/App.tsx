@@ -591,7 +591,6 @@ export default function App() {
   const effectiveWeekId = week?.id ?? '';
   const currentScore: Score | undefined = state.scores.find(s => s.weekId === effectiveWeekId && s.classId === classId);
   // Không phân công lớp trực: cờ đỏ tự chọn lớp mình trực khi nhập điểm.
-  const assignment: { classId: string; weekId: string; homeClassId?: string; source: 'roster' } | undefined = undefined;
 
   // Lớp đăng ký trước đó (requested_class) mà hồ sơ chưa gán được (vd lớp
   // chưa có trong hệ thống lúc đăng ký) thì gợi ý sẵn ở màn hình chờ duyệt.
