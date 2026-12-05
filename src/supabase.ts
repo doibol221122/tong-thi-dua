@@ -450,7 +450,9 @@ async function saveTables(state: AppState, updatedBy: string, force: boolean): P
     const checks: { table: string; ids: string[] }[] = [
       { table: 'weeks', ids: [...dWeeks.updates, ...dWeeks.deletes].map(x => x.id) },
       { table: 'classes', ids: [...dClasses.updates, ...dClasses.deletes].map(x => x.id) },
-      { table: 'roster', ids: [...dRoster.updates, ...dRoster.deletes].map(x => x.id) },
+      // Dòng chọn lớp của chính mình: máy khác của cùng cờ đỏ đổi lớp thì
+      // bản mới nhất thắng, không báo xung đột.
+      { table: 'roster', ids: [...dRoster.updates.filter(x => x.name !== updatedBy), ...dRoster.deletes].map(x => x.id) },
       { table: 'scores', ids: [...dScores.updates, ...dScores.deletes].map(x => x.id) },
     ];
     if (settingsChanged) checks.push({ table: 'settings', ids: ['main'] });
@@ -511,6 +513,11 @@ async function saveTables(state: AppState, updatedBy: string, force: boolean): P
         const { data, error } = await supabase.from(table).upsert(row).select(sel);
         if (error) throw new Error(error.message);
         for (const r of (data ?? []) as unknown as Row[]) noteRow(table, r);
+      } else if (table === 'roster' && (x as { name?: string }).name === updatedBy) {
+        const { data, error } = await supabase.from(table).update(row).eq('id', x.id).select(sel).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data) return false;
+        noteRow(table, data as unknown as Row);
       } else {
         const { data, error } = await supabase.from(table).update(row).eq('id', x.id).eq('version', baseVersions.get(`${table}:${x.id}`) ?? 1).select(sel).maybeSingle();
         if (error) throw new Error(error.message);

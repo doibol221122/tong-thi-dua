@@ -1042,6 +1042,21 @@ export default function App() {
       },
     });
   }
+  function resetScoreById(score: Score) {
+    if (session?.role !== 'admin') return;
+    const clsName = state.classes.find(c => c.id === score.classId)?.name ?? '';
+    askConfirm({
+      title: `Đặt lại phiếu lớp ${clsName}?`,
+      body: 'Phiếu của lớp này sẽ về trạng thái ban đầu (Chưa nhập), tuần được mở lại nếu đang chốt, cờ đỏ nhập lại từ đầu.',
+      confirmLabel: 'Đặt lại phiếu',
+      danger: true,
+      onConfirm: () => {
+        update(prev => ({ ...prev, weeks: prev.weeks.map(w => w.id === score.weekId ? { ...w, submittedAt: null, submittedBy: null } : w), scores: prev.scores.filter(x => x.id !== score.id), roster: prev.roster.filter(r => !(r.classId === score.classId && r.weekId === score.weekId)) }), 'Đặt lại phiếu', `${clsName} — ${week?.label}`, score.id);
+        if (classId === score.classId) { setDraft(emptyDetails()); setDirty(false); }
+        setMsg(`Đã đặt lại phiếu lớp ${clsName} về trạng thái ban đầu.`);
+      },
+    });
+  }
   function copyPrevWeek() {
     if (!draft || !classId) return;
     if (state.weeks.length < 2) { setMsg('Chưa có tuần trước để chép.'); return; }
@@ -1386,7 +1401,7 @@ export default function App() {
             {session.role === 'codo' && classId && (
               <div className="row" style={{ marginBottom: 10 }}><button className="btn ghost" type="button" onClick={() => setShowDutyPicker(true)}>Đổi lớp trực</button><span>Bạn đang trực lớp {state.classes.find(c => c.id === classId)?.name} — {week.label}.</span></div>
             )}
-            <ScoreForm state={state} week={week} draft={draft} calc={calc} canEdit={canEdit} lockHolder={null} classId={classId} setClassId={switchClass} weekId={effectiveWeekId} setWeekId={(id: string) => confirmDirtyAsync(() => setWeekId(id))} search={search} setSearch={setSearch} classes={visibleClasses} currentScore={currentScore} setD={setD} dirty={dirty} onSaveDraft={() => saveScore('draft')} onSubmit={() => saveScore('submitted')} onApprove={approveScore} onReturn={returnScore} returnReason={returnReason} setReturnReason={setReturnReason} onReopen={reopenScore} onDeleteScore={deleteScore} onCopyPrev={copyPrevWeek} onShowPhieu={() => setShowPhieu(true)} showPhieu={showPhieu} onExportClass={doExportDocxClass} sessionRole={session.role} />
+            <ScoreForm state={state} week={week} draft={draft} calc={calc} canEdit={canEdit} lockHolder={null} classId={classId} setClassId={switchClass} weekId={effectiveWeekId} setWeekId={(id: string) => confirmDirtyAsync(() => setWeekId(id))} search={search} setSearch={setSearch} classes={visibleClasses} currentScore={currentScore} setD={setD} dirty={dirty} onSaveDraft={() => saveScore('draft')} onSubmit={() => saveScore('submitted')} onApprove={approveScore} onReturn={returnScore} returnReason={returnReason} setReturnReason={setReturnReason} onReopen={reopenScore} onDeleteScore={deleteScore} onResetScore={() => { if (currentScore) resetScoreById(currentScore); }} onCopyPrev={copyPrevWeek} onShowPhieu={() => setShowPhieu(true)} showPhieu={showPhieu} onExportClass={doExportDocxClass} sessionRole={session.role} />
           </>
         ))}
         {tab === 'phieu-co-do' && session.role === 'admin' && (week ? (() => {
@@ -1426,7 +1441,7 @@ export default function App() {
                 <div className="pcd-actions">
                   <button className="btn ghost" type="button" onClick={() => confirmDirtyAsync(() => { setClassId(cls.id); setTab('nhap-diem'); })}>{sc ? 'Mở phiếu' : 'Nhập phiếu'}</button>
                   {sc && (sc.status === 'approved' || sc.status === 'submitted') && <button className="btn grey" type="button" onClick={() => reopenScoreById(sc)}>Sửa điểm</button>}
-                  {sc && <button className="btn" type="button" onClick={() => deleteScoreById(sc)}>Xóa</button>}
+                  {sc && <button className="btn" type="button" onClick={() => deleteScoreById(sc)}>Xóa</button>}{sc && <button className="btn grey" type="button" onClick={() => resetScoreById(sc)}>Đặt lại</button>}
                 </div>
               </div>;
             })}</div>}
@@ -1861,7 +1876,7 @@ function ScoreForm(props: {
   search: string; setSearch: (s: string) => void; classes: ClassItem[]; currentScore?: Score;
   setD: <K extends keyof Details>(k: K, v: Details[K]) => void; dirty: boolean;
   onSaveDraft: () => void; onSubmit: () => void; onApprove: () => void; onReturn: () => void;
-  returnReason: string; setReturnReason: (s: string) => void; onReopen: () => void; onDeleteScore: () => void; onCopyPrev: () => void;
+  returnReason: string; setReturnReason: (s: string) => void; onReopen: () => void; onDeleteScore: () => void; onResetScore: () => void; onCopyPrev: () => void;
   onShowPhieu: () => void; showPhieu: boolean; onExportClass: () => void; sessionRole: Role;
   lockHolder?: string | null;
 }) {
@@ -2069,14 +2084,14 @@ function ScoreForm(props: {
               {props.currentScore.status === 'approved' ? (
                 <>
                   <p><span className="badge approved">Đã duyệt</span> Phiếu này đã được duyệt{props.currentScore.approvedBy ? ` bởi ${props.currentScore.approvedBy}` : ''}{props.currentScore.approvedAt ? ` lúc ${props.currentScore.approvedAt}` : ''}.</p>
-                  <div className="row"><button className="btn grey" type="button" onClick={props.onReopen}>Sửa lại phiếu</button><button className="btn" type="button" onClick={props.onDeleteScore}>Xóa phiếu</button></div>
+                  <div className="row"><button className="btn grey" type="button" onClick={props.onReopen}>Sửa lại phiếu</button><button className="btn" type="button" onClick={props.onDeleteScore}>Xóa phiếu</button><button className="btn grey" type="button" onClick={props.onResetScore}>Đặt lại phiếu</button></div>
                   <label>Lý do trả lại (bắt buộc khi trả)</label><input type="text" value={props.returnReason} onChange={e => props.setReturnReason(e.target.value)} placeholder="Vd: Cờ đỏ nhập sai số giờ Khá" />
                   <div className="row" style={{ marginTop: 8 }}><button className="btn" type="button" onClick={props.onReturn}>Trả lại phiếu</button></div>
                   <p>Phiếu gửi lên tính ngay. Nếu cờ đỏ nhập sai, Ban thi đua bấm “Sửa lại phiếu” để sửa trực tiếp, “Trả lại phiếu” để cờ đỏ sửa, hoặc “Xóa phiếu” để nhập lại từ đầu.</p>
                 </>
               ) : props.currentScore.status === 'submitted' ? (
                 <>
-                  <div className="row"><button className="btn grey" type="button" onClick={props.onReopen}>Sửa lại phiếu</button><button className="btn" type="button" onClick={props.onDeleteScore}>Xóa phiếu</button></div>
+                  <div className="row"><button className="btn grey" type="button" onClick={props.onReopen}>Sửa lại phiếu</button><button className="btn" type="button" onClick={props.onDeleteScore}>Xóa phiếu</button><button className="btn grey" type="button" onClick={props.onResetScore}>Đặt lại phiếu</button></div>
                   <label>Lý do trả lại (bắt buộc khi trả)</label><input type="text" value={props.returnReason} onChange={e => props.setReturnReason(e.target.value)} placeholder="Vd: Thiếu tên HS đi muộn" />
                   <div className="row" style={{ marginTop: 8 }}><button className="btn" type="button" onClick={props.onReturn}>Trả lại phiếu</button></div>
                 </>
