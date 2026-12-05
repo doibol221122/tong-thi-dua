@@ -1057,6 +1057,20 @@ export default function App() {
       },
     });
   }
+  function deleteActorLogs() {
+    if (session?.role !== 'admin' || !logActor) return;
+    const n = state.logs.filter(l => l.actor === logActor).length;
+    askConfirm({
+      title: `Xóa nhật ký của ${logActor}?`,
+      body: `Toàn bộ ${n} dòng nhật ký của cờ đỏ ${logActor} sẽ bị xóa khỏi lịch sử. Phiếu điểm không bị ảnh hưởng.`,
+      confirmLabel: 'Xóa nhật ký',
+      danger: true,
+      onConfirm: () => {
+        update(prev => ({ ...prev, logs: prev.logs.filter(l => l.actor !== logActor) }));
+        setMsg(`Đã xóa nhật ký của ${logActor}.`); setLogActor('');
+      },
+    });
+  }
   function copyPrevWeek() {
     if (!draft || !classId) return;
     if (state.weeks.length < 2) { setMsg('Chưa có tuần trước để chép.'); return; }
@@ -1494,7 +1508,7 @@ export default function App() {
         {tab === 'quan-ly' && <ManageTab state={state} setState={setState} session={session} onLog={(a: string, d: string) => update(s => s, a, d)} onExportJson={exportJson} onImportJson={importJson} profiles={profiles} onProfilePatch={patchProfile} onProfileDelete={removeProfile} onConfirm={askConfirm} onRefreshProfiles={() => { if (isSupabaseConfigured) listProfiles().then(setProfiles).catch(() => undefined); }} />}
         {tab === 'lich-su' && (
           <div className="card"><h2>Lịch sử hoạt động</h2>
-          {(session.role === 'admin' || session.role === 'codo') && <div className="row"><input type="text" placeholder="Tìm nhanh lớp, tuần, người làm hoặc việc làm…" value={logSearch} onChange={e => setLogSearch(e.target.value)} aria-label="Tìm nhanh trong lịch sử" style={{ flex: 1, minWidth: 180 }} /><select aria-label="Lọc theo việc làm" value={logAction} onChange={e => setLogAction(e.target.value)} style={{ maxWidth: 220 }}><option value="">Tất cả việc làm</option>{[...new Set(state.logs.map(l => l.action))].sort((a, b) => a.localeCompare(b, 'vi')).map(a => <option key={a} value={a}>{a}</option>)}</select>{session.role === 'admin' && <select aria-label="Nhật ký cờ đỏ" value={logActor} onChange={e => setLogActor(e.target.value)} style={{ maxWidth: 220 }}><option value="">Tất cả cờ đỏ</option>{codoLogActors.map(([name, n]) => <option key={name} value={name}>{name} ({n} việc)</option>)}</select>}</div>}
+          {(session.role === 'admin' || session.role === 'codo') && <div className="row"><input type="text" placeholder="Tìm nhanh lớp, tuần, người làm hoặc việc làm…" value={logSearch} onChange={e => setLogSearch(e.target.value)} aria-label="Tìm nhanh trong lịch sử" style={{ flex: 1, minWidth: 180 }} /><select aria-label="Lọc theo việc làm" value={logAction} onChange={e => setLogAction(e.target.value)} style={{ maxWidth: 220 }}><option value="">Tất cả việc làm</option>{[...new Set(state.logs.map(l => l.action))].sort((a, b) => a.localeCompare(b, 'vi')).map(a => <option key={a} value={a}>{a}</option>)}</select>{session.role === 'admin' && <select aria-label="Nhật ký cờ đỏ" value={logActor} onChange={e => setLogActor(e.target.value)} style={{ maxWidth: 220 }}><option value="">Tất cả cờ đỏ</option>{codoLogActors.map(([name, n]) => <option key={name} value={name}>{name} ({n} việc)</option>)}</select>}{session.role === 'admin' && logActor && <button type="button" className="btn" onClick={deleteActorLogs}>Xóa nhật ký cờ đỏ này</button>}</div>}
           {session.role === 'admin' ? (state.logs.length === 0 ? <p>Chưa có hoạt động nào.</p> : visibleLogs.length === 0 ? <p>Không tìm thấy hoạt động phù hợp.</p> : <>
             {isNarrow ? (
               <div className="log-list">{visibleLogs.map(l => <div key={l.id} className="log-item"><b>{l.action}</b>{cleanLogDetail(l.detail) ? ` — ${cleanLogDetail(l.detail)}` : ''}<div className="meta">{l.actor} • {l.role} • {l.time}</div></div>)}</div>

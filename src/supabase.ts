@@ -443,6 +443,8 @@ async function saveTables(state: AppState, updatedBy: string, force: boolean): P
   const settingsChanged = canon(base.settings) !== canon(state.settings);
   const baseLogIds = new Set(base.logs.map(l => l.id));
   const newLogs = state.logs.filter(l => !baseLogIds.has(l.id));
+  const stateLogIds = new Set(state.logs.map(l => l.id));
+  const deletedLogIds = base.logs.filter(l => !stateLogIds.has(l.id)).map(l => l.id);
 
   if (!force) {
     // Kiểm tra version trước khi ghi: dòng nào máy khác đã sửa thì báo
@@ -554,6 +556,9 @@ async function saveTables(state: AppState, updatedBy: string, force: boolean): P
     // nhật ký không được chặn đồng bộ phiếu.
     await supabase.from('logs').insert(rows);
     baseSorts.set('logs:max', sort - 1);
+  }
+  if (deletedLogIds.length) {
+    await supabase.from('logs').delete().in('id', deletedLogIds);
   }
 
   const deleteOrder: { table: string; ids: string[] }[] = [
