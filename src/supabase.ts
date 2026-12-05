@@ -419,7 +419,7 @@ async function insertAllTables(state: AppState, updatedBy: string): Promise<Save
     note('scores', (scRes.data ?? []) as Row[]);
   }
   if (state.logs.length) {
-    const lRes = await supabase.from('logs').insert(state.logs.map((l, i) => logRow(l, i))).select('id');
+    const lRes = await supabase.from('logs').insert(state.logs.map((l, i) => logRow(l, i)));
     if (lRes.error) throw new Error(lRes.error.message);
   }
   sorts.set('logs:max', Math.max(state.logs.length - 1, 0));
@@ -548,8 +548,11 @@ async function saveTables(state: AppState, updatedBy: string, force: boolean): P
   if (newLogs.length) {
     let sort = (baseSorts.get('logs:max') ?? 0) + 1;
     const rows = newLogs.map(l => logRow(l, sort++));
-    const { error } = await supabase.from('logs').insert(rows).select('id');
-    if (error) throw new Error(error.message);
+    // Không .select() sau insert: cờ đỏ không có quyền SELECT bảng logs
+    // (chỉ Ban thi đua xem nhật ký) nên RETURNING bị RLS chặn, làm cả
+    // lần lưu báo lỗi đồng bộ dù phiếu đã ghi. Nhật ký là phụ: lỗi ghi
+    // nhật ký không được chặn đồng bộ phiếu.
+    await supabase.from('logs').insert(rows);
     baseSorts.set('logs:max', sort - 1);
   }
 
