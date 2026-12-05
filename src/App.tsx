@@ -423,6 +423,7 @@ export default function App() {
   // Lỗi mạng tự thử lại tối đa 3 lần rồi mới báo lỗi đồng bộ.
   useEffect(() => {
     if (!isSupabaseConfigured || !remoteLoaded || profile?.status !== 'active' || useLocalOnly) return;
+    if (conflict) return; // đang chờ xử lý xung đột: không thử ghi lại liên tục
     if (JSON.stringify(state) === syncedStateJsonRef.current) return;
     setSyncStatus('saving');
     savePendingRef.current = true;
@@ -430,7 +431,7 @@ export default function App() {
     const timer = window.setTimeout(() => { void doSave(seq, 0); }, 1000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, remoteLoaded, profile, syncRetry, useLocalOnly]);
+  }, [state, remoteLoaded, profile, syncRetry, useLocalOnly, conflict]);
 
   // Tự làm mới dữ liệu dùng chung: máy khác nộp/duyệt phiếu thì máy này
   // tự thấy sau tối đa ~45 giây mà không cần tải lại trang. Chỉ đọc,
