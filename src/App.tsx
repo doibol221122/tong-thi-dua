@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AppState, ClassGroup, ClassItem, DailyEntry, Details, ExtraLine, Role, Score, Week } from './lib';
-import { applyDailyToDetails, assignedClassName, autoGeneralComment, DAILY_FIELDS, dailyLines, dailyTotals, calcScore, classAvg, classCoverage, classFacts, classGroup, classIdFromAssigned, cleanLogDetail, clsOf, decliningClasses, knownStudentNames, schoolTrend, studentViolationStats, commentFacts, compareAvg, deadlineInfo, detailsDiff, downloadBlob, dropLegacyWhenSplit, dutyMonitored, BAN_THI_DUA_ZALO_URL, DUTY_CLASSES, DUTY_WEEKS, emptyDetails, emptyState, findDutyHolder, gateDuty, groupLabel, hocTapLines, legacyMixedClusters, logScoreIds, monthBlockOf, monthLabel, neNepLines, notSubmittedClasses, nowStr, safeFilename, sectionSums, stamp, toCsv, uid, validateDetails, validateImportedState, violationStats, weekDeadline, weekNumberOf } from './lib';
+import { applyDailyToDetails, assignedClassName, autoGeneralComment, DAILY_FIELDS, dailyLines, dailyTotals, calcScore, classAvg, classCoverage, classFacts, classGroup, classIdFromAssigned, cleanLogDetail, clsOf, decliningClasses, knownStudentNames, schoolTrend, studentViolationStats, commentFacts, compareAvg, deadlineInfo, detailsDiff, downloadBlob, dropLegacyWhenSplit, BAN_THI_DUA_ZALO_URL, DUTY_CLASSES, emptyDetails, emptyState, groupLabel, hocTapLines, legacyMixedClusters, logScoreIds, monthBlockOf, monthLabel, neNepLines, notSubmittedClasses, nowStr, safeFilename, sectionSums, stamp, toCsv, uid, validateDetails, validateImportedState, violationStats, weekDeadline, weekNumberOf } from './lib';
 const LOGO_SRC = `${import.meta.env.BASE_URL}logo-192.png`;
 import AuthScreen from './AuthScreen';
 import { deleteProfile, ensureProfile, fetchHistory, fetchHistoryData, fetchSharedState, getAccessToken, isSupabaseConfigured, listProfiles, saveSharedState, supabase, updateProfile } from './supabase';
@@ -590,24 +590,8 @@ export default function App() {
   const week: Week | undefined = state.weeks.find(w => w.id === weekId) ?? state.weeks[state.weeks.length - 1];
   const effectiveWeekId = week?.id ?? '';
   const currentScore: Score | undefined = state.scores.find(s => s.weekId === effectiveWeekId && s.classId === classId);
-  // Phân công của cờ đỏ — lớp của cờ đỏ (hồ sơ, cố định) KHÁC lớp trực:
-  // lớp trong hồ sơ chỉ để biết "cờ đỏ này thuộc lớp nào" (vd Đỗ Thuỳ
-  // Dương — Cờ đỏ lớp 10B1) và để tính lớp trực theo lịch; nó KHÔNG phải
-  // lớp trực. Lớp trực chỉ lấy từ roster (Ban thi đua gán theo lịch trực
-  // hoặc "Gán cả tuần theo lịch trực"); chưa có roster thì cờ đỏ tự chọn
-  // lớp trực ở DutyPicker khi vào Nhập điểm.
-  // homeClassId = lớp của chính cờ đỏ (để hiển thị + gợi ý lịch trực).
-  const assignment = useMemo(() => {
-    if (session?.role !== 'codo') return undefined;
-    const homeClassId = profile?.assigned_class_id ?? null;
-    const curWeek = state.weeks[state.weeks.length - 1];
-    if (curWeek) {
-      const r = state.roster.find(x => x.name === session.name && x.active && x.weekId === curWeek.id);
-      if (r) return { ...r, homeClassId, source: 'roster' as const };
-    }
-    const r = state.roster.find(x => x.name === session.name && x.active);
-    return r ? { ...r, homeClassId, source: 'roster' as const } : undefined;
-  }, [session, profile, state.roster, state.weeks]);
+  // Không phân công lớp trực: cờ đỏ tự chọn lớp mình trực khi nhập điểm.
+  const assignment: { classId: string; weekId: string; homeClassId?: string; source: 'roster' } | undefined = undefined;
 
   // Lớp đăng ký trước đó (requested_class) mà hồ sơ chưa gán được (vd lớp
   // chưa có trong hệ thống lúc đăng ký) thì gợi ý sẵn ở màn hình chờ duyệt.
@@ -660,25 +644,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, profiles, state.classes]);
 
-  // Cờ đỏ vào là tự mở đúng lớp được phân công — chỉ mở một lần cho mỗi
-  // phân công. Trước đây effect chạy lại mỗi khi object session đổi (kể
-  // cả khi Supabase làm mới token), kéo người dùng về đúng lớp/tuần đang
-  // phân công giữa lúc đang nhập ở chỗ khác.
-  const autoOpenedRef = useRef('');
-  useEffect(() => {
-    if (session?.role === 'codo' && assignment) {
-      const key = `${session.id || session.name}|${assignment.weekId}|${assignment.classId}`;
-      if (autoOpenedRef.current === key) return;
-      autoOpenedRef.current = key;
-      setWeekId(assignment.weekId); setClassId(assignment.classId); setTab('nhap-diem');
-    }
-    // Deps gồm assignment: ở chế độ Supabase, session về TRƯỚC khi hồ sơ/
-    // phân công tải xong — chỉ deps [session] thì effect chạy lúc assignment
-    // còn null rồi không chạy lại, cờ đỏ không được mở lớp trực (mất cả
-    // banner trả phiếu). Khóa key vẫn chặn chạy lại khi Supabase làm mới
-    // token (cùng phân công -> cùng key).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, assignment]);
 
   useEffect(() => {
     if (currentScore) setDraft(currentScore.details);
@@ -689,25 +654,14 @@ export default function App() {
 
   const calc = useMemo(() => calcScore(draft ?? emptyDetails()), [draft]);
   const roleLabel = session?.role === 'admin' ? 'Ban thi đua' : session?.role === 'codo' ? 'Cờ đỏ' : 'Chỉ xem';
-  // P1-08 (sửa 25/11): cờ đỏ khác đang giữ (lớp, tuần) này — CHỈ qua
-  // roster (lịch trực). Lớp trong hồ sơ chỉ là lớp của cờ đỏ, không giữ
-  // lớp trực. Người giữ chính mình thì không tính (findDutyHolder loại self).
-  const dutyHolder = useMemo(() => {
-    if (session?.role !== 'codo') return null;
-    return findDutyHolder(state.roster, classId, effectiveWeekId, { id: session.id, name: session.name });
-  }, [session, state.roster, classId, effectiveWeekId]);
   const canEdit = useMemo(() => {
     if (!session || session.role === 'viewer' || !draft) return false;
     if (week?.submittedAt) return false;
     if (currentScore && currentScore.status === 'approved') return false;
     if (currentScore && currentScore.status === 'submitted') return false;
-    if (session.role === 'codo') {
-      if (assignment?.classId !== classId || assignment?.weekId !== effectiveWeekId) return false;
-      if (dutyHolder) return false;
-      return true;
-    }
+    if (session.role === 'codo') return !!classId;
     return true;
-  }, [session, week, currentScore, assignment, classId, effectiveWeekId, draft, dutyHolder]);
+  }, [session, week, currentScore, classId, draft]);
 
   // Bấm "Cài app": Android mở hộp thoại cài đặt của trình duyệt;
   // iPhone không có hộp thoại này nên hiện hướng dẫn thêm thủ công.
@@ -907,10 +861,6 @@ export default function App() {
     const latestScore = latest.scores.find(s => s.weekId === week.id && s.classId === classId);
     if (latestScore && (latestScore.status === 'submitted' || latestScore.status === 'approved')) { setErrs(['Phiếu này vừa được nộp/duyệt (có thể từ máy khác) nên không ghi đè được. Tải lại trang để xem bản mới nhất nhé.']); return; }
     if (latest.weeks.find(w => w.id === week.id)?.submittedAt) { setErrs(['Tuần này vừa được chốt (có thể từ máy khác) nên không lưu được nữa.']); return; }
-    if (session?.role === 'codo') {
-      const holder = findDutyHolder(latest.roster, classId, week.id, { id: session.id, name: session.name });
-      if (holder) { setErrs([`Lớp này đã có cờ đỏ ${holder.name} trực ${week.label} — phiếu đang do bạn ấy giữ, bạn không lưu đè được. Liên hệ Ban thi đua nếu trực thay nhé.`]); return; }
-    }
     // Chốt khóa: phiếu đã nộp/duyệt hoặc tuần đã chốt thì không ai lưu đè
     // được nữa (kể cả cờ đỏ tự chọn lại lớp) — Ban thi đua phải mở lại trước.
     if (!canEdit) { setErrs(['Phiếu này không sửa được nữa (đã nộp, đã duyệt hoặc tuần đã chốt). Ban thi đua mở lại thì mới sửa được.']); return; }
@@ -960,26 +910,12 @@ export default function App() {
       },
     });
   }
-  // Cờ đỏ tự chọn lớp trực tuần hiện tại: ghi thành phân công (roster) để
-  // Ban thi đua thấy trong Quản lý; chọn lại thì cập nhật dòng cũ, không
-  // nhân đôi. Sau khi chọn, phân công này được ưu tiên như gán tay.
+  // Cờ đỏ tự chọn lớp mình trực; không ghi phân công.
   function confirmDutyPick(classId: string) {
     if (!week || session?.role !== 'codo' || !classId) return;
     confirmDirtyAsync(() => {
-    // P1-08: kiểm tra lại trước khi ghi phân công — lớp có thể vừa có cờ
-    // đỏ khác giữ hoặc vừa có phiếu đã nộp/duyệt trong lúc mình đang chọn.
-    const pickHolder = findDutyHolder(stateRef.current.roster, classId, week.id, { id: session.id, name: session.name });
-    if (pickHolder) { setErrs([`Lớp ${state.classes.find(c => c.id === classId)?.name ?? ''} đã có cờ đỏ ${pickHolder.name} trực ${week.label} — bạn liên hệ Ban thi đua nếu trực thay nhé.`]); setShowDutyPicker(false); return; }
     const pickScore = stateRef.current.scores.find(s => s.weekId === week.id && s.classId === classId);
     if (pickScore && (pickScore.status === 'submitted' || pickScore.status === 'approved')) { setErrs([`Lớp ${state.classes.find(c => c.id === classId)?.name ?? ''} đã có phiếu ${STATUS_LABEL[pickScore.status]} — phiếu đã khóa, không nhập lại được.`]); setShowDutyPicker(false); return; }
-    const clsName = state.classes.find(c => c.id === classId)?.name ?? '';
-    update(prev => {
-      const roster = [...prev.roster];
-      const i = roster.findIndex(r => r.name === session.name && r.weekId === week.id);
-      if (i >= 0) roster[i] = { ...roster[i], classId, active: true };
-      else roster.push({ id: uid(), name: session.name, classId, weekId: week.id, active: true });
-      return { ...prev, roster };
-    }, 'Tự chọn lớp trực', `${session.name} — ${clsName} — ${week.label}`);
     setShowDutyPicker(false);
     setWeekId(week.id); setClassId(classId);
     });
@@ -1259,7 +1195,7 @@ export default function App() {
   const visibleLogs = [...state.logs].reverse().filter(logMatches);
   const visibleMyLogs = myLogs.filter(logMatches);
   const filteredClasses = state.classes.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
-  const visibleClasses = session?.role === 'codo' && assignment ? state.classes.filter(c => c.id === assignment.classId) : filteredClasses;
+  const visibleClasses = session?.role === 'codo' ? state.classes.filter(c => c.id === classId) : filteredClasses;
 
   if (!session) {
     // --- Chế độ Supabase: đăng nhập bằng email + mật khẩu ---
@@ -1326,7 +1262,7 @@ export default function App() {
           confirmLabel: 'Vào với vai trò Ban thi đua',
           onConfirm: () => setSession({ role: 'admin', name: state.settings.signer }),
         })}><b>Ban thi đua</b><br />{state.settings.signer} — toàn quyền: tạo tuần/lớp, phân công cờ đỏ, duyệt, chốt tuần, xuất file.</button>
-        <button type="button" onClick={() => { const names = state.roster.filter(r => r.active).map(r => r.name); if (!names.length) { setMsg('Chưa có cờ đỏ nào được phân công. Nhờ Ban thi đua thêm ở tab Quản lý.'); return; } const n = window.prompt('Nhập đúng tên cờ đỏ của bạn:\n' + names.join(', ')); if (n && names.includes(n.trim())) setSession({ role: 'codo', name: n.trim() }); else if (n) setMsg('Tên này không có trong danh sách phân công.'); }}><b>Cờ đỏ trực</b><br />Chọn đúng tên được phân công, hệ thống tự mở lớp của bạn để nhập trực tiếp.</button>
+        <button type="button" onClick={() => { const n = window.prompt('Nhập tên cờ đỏ của bạn:'); if (n && n.trim()) setSession({ role: 'codo', name: n.trim() }); }}><b>Cờ đỏ trực</b><br />Nhập tên của bạn rồi tự chọn lớp mình trực để nhập điểm.</button>
         <button type="button" onClick={() => setSession({ role: 'viewer', name: 'Khách xem' })}><b>Chỉ xem (GVCN / BGH)</b><br />Chỉ xem xếp hạng, phiếu và tổng hợp, không nhập, không sửa.</button>
       </div>{msg && <div className="warn">{msg}</div>}</div></main><AppFooter />{confirmDlg && <ConfirmDialog dlg={confirmDlg} onClose={closeConfirm} />}</div>
     );
@@ -1378,12 +1314,12 @@ export default function App() {
           ) : (
             syncStatus === 'error' ? <span className="chip sync-err" title={syncErr}>Lỗi lưu trên máy này</span> : <span className="chip hide-m">Chỉ lưu trên máy này</span>
           )}
-          {session.role === 'codo' && assignment?.classId && <span className="chip hide-m">Trực lớp {state.classes.find(c => c.id === assignment.classId)?.name}</span>}
+          {session.role === 'codo' && classId && <span className="chip hide-m">Trực lớp {state.classes.find(c => c.id === classId)?.name}</span>}
           <span className="chip rolebadge hide-m">{roleLabel}</span>
           <span className="chip hide-m"><span className="who">{session.name}</span></span>
           {showInstall && <button type="button" className="btn logout hide-m" onClick={installApp}>Cài app</button>}
           <button type="button" className="btn logout hide-m" onClick={handleSignOut}>{isSupabaseConfigured ? 'Đăng xuất' : 'Đổi vai trò'}</button>
-          <span className="header-chips"><span className="chip">{week ? week.label : 'Chưa có tuần'}</span>{session.role === 'codo' && assignment?.classId && <span className="chip">Trực lớp {state.classes.find(c => c.id === assignment.classId)?.name}</span>}<span className="chip rolebadge">{roleLabel}</span><span className="chip"><span className="who">{session.name}</span></span></span>
+          <span className="header-chips"><span className="chip">{week ? week.label : 'Chưa có tuần'}</span>{session.role === 'codo' && classId && <span className="chip">Trực lớp {state.classes.find(c => c.id === classId)?.name}</span>}<span className="chip rolebadge">{roleLabel}</span><span className="chip"><span className="who">{session.name}</span></span></span>
           <button type="button" className="btn logout menu-btn" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}>⋮</button>
         </div>
         {menuOpen && (<>
@@ -1411,7 +1347,7 @@ export default function App() {
             </div>
           </div>
         )}
-        {session.role === 'codo' && assignment && <div className="warn">Bạn đang nhập cho lớp {state.classes.find(c => c.id === assignment.classId)?.name} (lớp bạn trực) — {state.weeks.find(w => w.id === assignment.weekId)?.label}. Chỉ nhập và nộp được lớp này.</div>}
+        {session.role === 'codo' && classId && <div className="warn">Bạn đang nhập cho lớp {state.classes.find(c => c.id === classId)?.name} — {week?.label}.</div>}
         {currentScore?.status === 'returned' && <div className="err">Phiếu bị trả lại — lý do: {currentScore.returnReason}. Sửa lại rồi nộp lại nhé.</div>}
 
         {loadFailed ? (
@@ -1425,17 +1361,17 @@ export default function App() {
           </div>
         ) : (<>
 
-        {tab === 'tong-quan' && <Overview state={state} week={week} role={session.role} assignment={assignment?.classId && assignment?.weekId ? { classId: assignment.classId, weekId: assignment.weekId, homeClassId: assignment.homeClassId ?? undefined, source: assignment.source } : undefined} homeClassId={classIdFromAssigned(profile?.assigned_class_id, state.classes) ?? undefined} onEnterScores={() => { if (assignment) { confirmDirtyAsync(() => { setWeekId(assignment.weekId); setClassId(assignment.classId); setTab('nhap-diem'); setDirty(false); }); } }} onGoTab={switchTab} onCopyReminder={copyReminder} onOpenClass={(cid: string) => { confirmDirtyAsync(() => { setWeekId(effectiveWeekId); setClassId(cid); setTab('nhap-diem'); setDirty(false); }); }} />}
+        {tab === 'tong-quan' && <Overview state={state} week={week} role={session.role} homeClassId={classIdFromAssigned(profile?.assigned_class_id, state.classes) ?? undefined} onEnterScores={() => setTab('nhap-diem')} onGoTab={switchTab} onCopyReminder={copyReminder} onOpenClass={(cid: string) => { confirmDirtyAsync(() => { setWeekId(effectiveWeekId); setClassId(cid); setTab('nhap-diem'); setDirty(false); }); }} />}
         {tab === 'nhap-diem' && (!week ? (
           <div className="card"><h2>Nhập điểm</h2><p>Chưa có tuần nào nên chưa nhập điểm được.</p>{session.role === 'admin' ? <><p>Tạo tuần đầu tiên để bắt đầu chấm thi đua nhé.</p><div className="row"><button className="btn" type="button" onClick={() => setTab('quan-ly')}>Sang tab Quản lý tạo tuần</button></div></> : <p>Nhờ Ban thi đua tạo tuần nhé.</p>}</div>
-        ) : session.role === 'codo' && (!assignment || showDutyPicker) ? (
-          <DutyPicker state={state} week={week} homeName={assignedClassName(profile?.assigned_class_id, state.classes)} myName={session.name} initialClassId={assignment?.classId} onConfirm={confirmDutyPick} onCancel={assignment ? () => setShowDutyPicker(false) : undefined} />
+        ) : session.role === 'codo' && (!classId || showDutyPicker) ? (
+          <DutyPicker state={state} week={week} homeName={assignedClassName(profile?.assigned_class_id, state.classes)} myName={session.name} initialClassId={classId || undefined} onConfirm={confirmDutyPick} onCancel={classId ? () => setShowDutyPicker(false) : undefined} />
         ) : draft && (
           <>
-            {session.role === 'codo' && assignment && (
-              <div className="row" style={{ marginBottom: 10 }}><button className="btn ghost" type="button" onClick={() => setShowDutyPicker(true)}>Đổi lớp trực</button><span>Bạn đang trực lớp {state.classes.find(c => c.id === assignment.classId)?.name} — {week.label}.</span></div>
+            {session.role === 'codo' && classId && (
+              <div className="row" style={{ marginBottom: 10 }}><button className="btn ghost" type="button" onClick={() => setShowDutyPicker(true)}>Đổi lớp trực</button><span>Bạn đang trực lớp {state.classes.find(c => c.id === classId)?.name} — {week.label}.</span></div>
             )}
-            <ScoreForm state={state} week={week} draft={draft} calc={calc} canEdit={canEdit} lockHolder={dutyHolder?.name ?? null} classId={classId} setClassId={switchClass} weekId={effectiveWeekId} setWeekId={(id: string) => confirmDirtyAsync(() => setWeekId(id))} search={search} setSearch={setSearch} classes={visibleClasses} currentScore={currentScore} setD={setD} dirty={dirty} onSaveDraft={() => saveScore('draft')} onSubmit={() => saveScore('submitted')} onApprove={approveScore} onReturn={returnScore} returnReason={returnReason} setReturnReason={setReturnReason} onReopen={reopenScore} onDeleteScore={deleteScore} onCopyPrev={copyPrevWeek} onShowPhieu={() => setShowPhieu(true)} showPhieu={showPhieu} onExportClass={doExportDocxClass} sessionRole={session.role} />
+            <ScoreForm state={state} week={week} draft={draft} calc={calc} canEdit={canEdit} lockHolder={null} classId={classId} setClassId={switchClass} weekId={effectiveWeekId} setWeekId={(id: string) => confirmDirtyAsync(() => setWeekId(id))} search={search} setSearch={setSearch} classes={visibleClasses} currentScore={currentScore} setD={setD} dirty={dirty} onSaveDraft={() => saveScore('draft')} onSubmit={() => saveScore('submitted')} onApprove={approveScore} onReturn={returnScore} returnReason={returnReason} setReturnReason={setReturnReason} onReopen={reopenScore} onDeleteScore={deleteScore} onCopyPrev={copyPrevWeek} onShowPhieu={() => setShowPhieu(true)} showPhieu={showPhieu} onExportClass={doExportDocxClass} sessionRole={session.role} />
           </>
         ))}
         {tab === 'phieu-co-do' && session.role === 'admin' && (week ? (() => {
@@ -1551,15 +1487,12 @@ export default function App() {
 // Cờ đỏ tự chọn lớp mình trực trong tuần hiện tại; không gợi ý sẵn lớp trực.
 // Chặn nhập thay: lớp đã có cờ đỏ khác trực, hoặc phiếu đã nộp/duyệt thì
 // không chọn được nữa (phiếu đã duyệt là khóa hẳn, chỉ Ban thi đua mở lại).
-function DutyPicker({ state, week, myName, initialClassId, onConfirm, onCancel }: {
+function DutyPicker({ state, week, initialClassId, onConfirm, onCancel }: {
   state: AppState; week: Week; homeName?: string; myName: string; initialClassId?: string;
   onConfirm: (classId: string) => void; onCancel?: () => void;
 }) {
   const [sel, setSel] = useState(initialClassId ?? '');
   const existing = sel ? state.scores.find(s => s.weekId === week.id && s.classId === sel) : undefined;
-  const otherDuty = sel ? state.roster.find(r => r.weekId === week.id && r.classId === sel && r.active && r.name !== myName) : undefined;
-  // Chỉ roster giữ lớp trực (lớp trong hồ sơ chỉ là lớp của cờ đỏ).
-  const otherHolder = otherDuty?.name;
   const locked = existing && (existing.status === 'submitted' || existing.status === 'approved');
   return (
     <div className="card"><h2>Chọn lớp trực — {week.label}</h2>
@@ -1569,11 +1502,10 @@ function DutyPicker({ state, week, myName, initialClassId, onConfirm, onCancel }
         <option value="">— Chọn lớp —</option>
         {state.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
-      {otherHolder && <p>Lớp {state.classes.find(c => c.id === sel)?.name} đã có cờ đỏ {otherHolder} trực tuần này — bạn liên hệ Ban thi đua nếu trực thay nhé.</p>}
       {existing && locked && <p>Lớp {state.classes.find(c => c.id === sel)?.name} đã có phiếu {STATUS_LABEL[existing.status]} — phiếu đã khóa, không nhập lại được.</p>}
       {existing && !locked && <p>Lớp {state.classes.find(c => c.id === sel)?.name} đã có phiếu {STATUS_LABEL[existing.status]} — bấm vào để nhập tiếp.</p>}
       <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn" type="button" disabled={!sel || !!otherHolder || !!locked} onClick={() => onConfirm(sel)}>Bắt đầu nhập điểm lớp này</button>
+        <button className="btn" type="button" disabled={!sel || !!locked} onClick={() => onConfirm(sel)}>Bắt đầu nhập điểm lớp này</button>
         {onCancel && <button className="btn grey" type="button" onClick={onCancel}>Hủy</button>}
       </div>
     </div>
@@ -1720,7 +1652,7 @@ function Overview({ state, week, role, assignment, homeClassId, onEnterScores, o
         <div className="card"><h2>Lớp của bạn</h2>
           {!assignment || !clsName || !wk ? (
             <>
-              <p>Bạn chưa có phân công tuần này. Bạn tự chọn lớp mình trực ở tab Nhập điểm nhé.</p>
+              <p>Bạn trực lớp nào thì chọn lớp đó ở tab Nhập điểm nhé.</p>
               <div className="row"><button className="btn" type="button" onClick={() => onGoTab?.('nhap-diem')}>Chọn lớp trực để nhập điểm</button></div>
             </>
           ) : (
@@ -2177,8 +2109,6 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
   const [className, setClassName] = useState('');
   const [editingClassId, setEditingClassId] = useState(''); const [editingClassName, setEditingClassName] = useState(''); const [classNote, setClassNote] = useState('');
   const [bulkBase, setBulkBase] = useState('10B'); const [bulkFrom, setBulkFrom] = useState(1); const [bulkTo, setBulkTo] = useState(5);
-  const [codoName, setCodoName] = useState(''); const [codoClass, setCodoClass] = useState(''); const [codoWeek, setCodoWeek] = useState(''); const [codoNote, setCodoNote] = useState('');
-  const [dutyWeekId, setDutyWeekId] = useState(''); const [dutyNote, setDutyNote] = useState('');
   // Sao lưu & khôi phục (bảng app_state_history, từ migration-pro.sql).
   const [history, setHistory] = useState<HistoryVersion[]>([]);
   const [historyNote, setHistoryNote] = useState('');
@@ -2369,72 +2299,6 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
           );
         })}
         {classNote && <p>{classNote}</p>}
-      </div>}
-      {section === 'codo' && <div className="card"><h2>Cờ đỏ trực — phân công</h2>
-        <div className="row"><input type="text" placeholder="Tên cờ đỏ" value={codoName} onChange={e => setCodoName(e.target.value)} style={{ maxWidth: 200 }} />
-          <select value={codoClass} onChange={e => setCodoClass(e.target.value)} style={{ maxWidth: 160 }}><option value="">Chọn lớp</option>{state.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <select value={codoWeek} onChange={e => setCodoWeek(e.target.value)} style={{ maxWidth: 160 }}><option value="">Chọn tuần</option>{state.weeks.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
-          <button className="btn" type="button" onClick={() => { if (!codoName.trim() || !codoClass || !codoWeek) return; const nm = codoName.trim(); if (state.roster.some(r => r.name.toUpperCase() === nm.toUpperCase() && r.weekId === codoWeek)) { setCodoNote(`Đã có phân công cho ${nm} trong tuần này rồi.`); return; } if (state.roster.some(r => r.classId === codoClass && r.weekId === codoWeek && r.active)) { setCodoNote(`Lớp ${state.classes.find(c => c.id === codoClass)?.name} đã có cờ đỏ trực tuần này rồi.`); return; } setState({ ...state, roster: [...state.roster, { id: uid(), name: nm, classId: codoClass, weekId: codoWeek, active: true }] }); onLog('Phân công cờ đỏ', `${nm} — ${state.classes.find(c => c.id === codoClass)?.name}`); setCodoName(''); setCodoNote(`Đã phân công ${nm} trực lớp ${state.classes.find(c => c.id === codoClass)?.name}.`); }}>Thêm cờ đỏ</button></div>
-        {codoNote && <p>{codoNote}</p>}
-        <div className="row" style={{ marginTop: 8 }}>
-          <select value={dutyWeekId || state.weeks[state.weeks.length - 1]?.id || ''} onChange={e => setDutyWeekId(e.target.value)} style={{ maxWidth: 160 }}>{state.weeks.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
-          <button className="btn" type="button" onClick={() => {
-            const wk = state.weeks.find(w => w.id === (dutyWeekId || state.weeks[state.weeks.length - 1]?.id));
-            if (!wk) { setDutyNote('Chưa có tuần nào để gán.'); return; }
-            const targets = profiles.filter(x => x.role === 'codo' && x.status === 'active' && x.assigned_class_id);
-            onConfirm({
-              title: `Gán trực ${wk.label} theo lịch?`,
-              body: `Sẽ gán ${targets.length} cờ đỏ trực ${wk.label} theo lịch (cờ đỏ chưa có lớp sẽ bỏ qua). Phân công cũ của tuần này sẽ được cập nhật theo lịch mới.`,
-              confirmLabel: 'Gán cả tuần',
-              onConfirm: () => {
-                const wn = weekNumberOf(wk, state.weeks.indexOf(wk) + 1);
-                let assigned = 0; const skipped: string[] = [];
-                const roster = [...state.roster];
-                for (const p of profiles.filter(x => x.role === 'codo' && x.status === 'active')) {
-                  const home = state.classes.find(c => c.id === p.assigned_class_id)?.name;
-                  const mon = home ? dutyMonitored(home, wn) : null;
-                  const monId = mon ? state.classes.find(c => c.name.toUpperCase() === mon)?.id : undefined;
-                  if (!monId) { skipped.push(p.full_name); continue; }
-                  const ex = roster.findIndex(r => r.name === p.full_name && r.weekId === wk.id);
-                  if (ex >= 0) roster[ex] = { ...roster[ex], classId: monId, active: true };
-                  else roster.push({ id: uid(), name: p.full_name, classId: monId, weekId: wk.id, active: true });
-                  assigned++;
-                }
-                setState({ ...state, roster });
-                onLog('Gán trực theo lịch', `${wk.label}: ${assigned} cờ đỏ${skipped.length ? ` — chưa gán được: ${skipped.join(', ')}` : ''}`);
-                setDutyNote(`Đã gán ${assigned} cờ đỏ trực ${wk.label} theo lịch.${skipped.length ? ` Chưa gán được: ${skipped.join(', ')} (chưa có lớp).` : ''}`);
-              },
-            });
-          }}>Gán cả tuần theo lịch trực</button>
-        </div>
-        {dutyNote && <p>{dutyNote}</p>}
-        {state.roster.map(r => <p key={r.id}>{r.name} — Lớp {state.classes.find(c => c.id === r.classId)?.name} — {state.weeks.find(w => w.id === r.weekId)?.label} — {r.active ? 'Đang trực' : 'Đã tắt'} <button className="btn grey" type="button" onClick={() => onConfirm({
-          title: `${r.active ? 'Tắt' : 'Bật'} phân công trực?`,
-          body: `${r.name} — Lớp ${state.classes.find(c => c.id === r.classId)?.name} — ${state.weeks.find(w => w.id === r.weekId)?.label}: ${r.active ? 'cờ đỏ này sẽ không trực tuần này nữa.' : 'cờ đỏ này sẽ trực lại tuần này.'}`,
-          confirmLabel: r.active ? 'Tắt trực' : 'Bật trực',
-          onConfirm: () => setState({ ...state, roster: state.roster.map(x => x.id === r.id ? { ...x, active: !x.active } : x) }),
-        })}>{r.active ? 'Tắt' : 'Bật'}</button></p>)}
-        {state.roster.length === 0 && <p>Chưa phân công cờ đỏ nào.</p>}
-      </div>}
-      {section === 'codo' && <div className="card"><h2>Lịch trực cờ đỏ — Học kì 1, năm học 2026–2027</h2>
-        <p>Cột là lớp của cờ đỏ, ô là lớp cờ đỏ đó trực trong tuần. Tuần hiện tại được tô đậm. Hai cột cuối là lớp trực cổng chào cờ buổi sáng / chiều.</p>
-        <div className="tablewrap"><table>
-          <thead><tr><th>Tuần</th>{DUTY_CLASSES.map(c => <th key={c}>{c}</th>)}<th>Sáng</th><th>Chiều</th></tr></thead>
-          <tbody>
-            {Array.from({ length: DUTY_WEEKS }, (_, i) => i + 1).map(wn => {
-              const wk = state.weeks.find((w, i) => weekNumberOf(w, i + 1) === wn);
-              const g = gateDuty(wn);
-              const isCur = wk?.id === state.weeks[state.weeks.length - 1]?.id;
-              return (
-                <tr key={wn} style={isCur ? { background: '#fef2f2', fontWeight: 700 } : undefined}>
-                  <td style={{ whiteSpace: 'nowrap' }}>Tuần {wn}{wk?.dateRange ? <><br /><span style={{ fontWeight: 400, color: '#64748b' }}>{wk.dateRange}</span></> : ''}</td>
-                  {DUTY_CLASSES.map(c => <td key={c}>{dutyMonitored(c, wn)}</td>)}
-                  <td>{g.sang}</td><td>{g.chieu}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table></div>
       </div>}
       {section === 'caidat' && <div className="card"><h2>Cài đặt hệ thống</h2>
         <label>Tên trường</label><input type="text" value={state.settings.school} onChange={e => setState({ ...state, settings: { ...state.settings, school: e.target.value } })} />
