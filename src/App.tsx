@@ -859,6 +859,15 @@ export default function App() {
     // Dùng stateRef, không dùng bản render cũ (canEdit).
     const latest = stateRef.current;
     const latestScore = latest.scores.find(s => s.weekId === week.id && s.classId === classId);
+    if (session?.role === 'codo' && latestScore) {
+      const owner = latestScore.updatedBy || latestScore.submittedBy || latestScore.approvedBy || latest.roster.find(r => r.weekId === week.id && r.classId === classId && r.active && r.name !== session.name)?.name;
+      const lockedPrev = latestScore.status === 'submitted' || latestScore.status === 'approved';
+      if (lockedPrev || (owner && owner !== session.name)) {
+        const clsName0 = state.classes.find(c => c.id === classId)?.name ?? '';
+        askConfirm({ title: 'Lớp đã có phiếu', body: `Lớp ${clsName0} đã được cờ đỏ ${owner ?? ''} nhập. Vui lòng liên hệ Ban thi đua để được xử lí!`, confirmLabel: 'Đã hiểu', onConfirm: () => {} });
+        return;
+      }
+    }
     if (latestScore && (latestScore.status === 'submitted' || latestScore.status === 'approved')) { setErrs(['Phiếu này vừa được nộp/duyệt (có thể từ máy khác) nên không ghi đè được. Tải lại trang để xem bản mới nhất nhé.']); return; }
     if (latest.weeks.find(w => w.id === week.id)?.submittedAt) { setErrs(['Tuần này vừa được chốt (có thể từ máy khác) nên không lưu được nữa.']); return; }
     // Chốt khóa: phiếu đã nộp/duyệt hoặc tuần đã chốt thì không ai lưu đè
