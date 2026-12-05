@@ -879,7 +879,10 @@ export default function App() {
         approvedBy: status === 'submitted' ? session?.name : base.approvedBy,
         approvedAt: status === 'submitted' ? nowStr() : base.approvedAt,
         returnReason: status === 'submitted' ? undefined : base.returnReason };
-      return { ...prev, scores: ex ? prev.scores.map(s => s.id === ex.id ? ns : s) : [...prev.scores, ns] };
+      // Máy chủ chỉ cho cờ đỏ lưu phiếu của lớp mình đã chọn (dòng chọn lớp
+      // trong roster) — ghi kèm dòng chọn lớp để đồng bộ không bị chặn.
+      const roster = session?.role === 'codo' ? (() => { const r = [...prev.roster]; const i = r.findIndex(x => x.name === session.name && x.weekId === week.id); if (i >= 0) r[i] = { ...r[i], classId, active: true }; else r.push({ id: uid(), name: session.name, classId, weekId: week.id, active: true }); return r; })() : prev.roster;
+      return { ...prev, roster, scores: ex ? prev.scores.map(s => s.id === ex.id ? ns : s) : [...prev.scores, ns] };
     }, status === 'submitted' ? 'Nộp phiếu' : 'Lưu nháp', `${clsName} — ${week.label}: ${c.final}đ-${c.cls}${diff.length ? `; thay đổi: ${diff.join('; ')}` : '; không thay đổi số liệu'}`, scoreId);
     setDirty(false);
     // "Đã lưu" chỉ hiện sau khi máy chủ xác nhận (đồng bộ xong) — trước
@@ -915,6 +918,7 @@ export default function App() {
     confirmDirtyAsync(() => {
     const pickScore = stateRef.current.scores.find(s => s.weekId === week.id && s.classId === classId);
     if (pickScore && (pickScore.status === 'submitted' || pickScore.status === 'approved')) { setErrs([`Lớp ${state.classes.find(c => c.id === classId)?.name ?? ''} đã có phiếu ${STATUS_LABEL[pickScore.status]} — phiếu đã khóa, không nhập lại được.`]); setShowDutyPicker(false); return; }
+    update(prev => { const r = [...prev.roster]; const i = r.findIndex(x => x.name === session.name && x.weekId === week.id); if (i >= 0) r[i] = { ...r[i], classId, active: true }; else r.push({ id: uid(), name: session.name, classId, weekId: week.id, active: true }); return { ...prev, roster: r }; }, 'Chọn lớp trực', `${session.name} — ${state.classes.find(c => c.id === classId)?.name ?? ''} — ${week.label}`);
     setShowDutyPicker(false);
     setWeekId(week.id); setClassId(classId);
     });
