@@ -41,11 +41,7 @@ async function newPage(seed, session) {
   ok(t.includes('Bị trả lại (1)'), 'admin: Bị trả lại (1)');
   ok(!t.includes('Lớp cần nhắc'), 'admin: không còn thẻ Lớp cần nhắc riêng (đã gộp vào Cần xử lý ngay)');
   ok(t.includes('Chép tin nhắc Zalo'), 'admin: nút Chép tin nhắc Zalo nằm trong Cần xử lý ngay');
-  ok(t.includes('Thông báo mới') && t.includes('Phiếu mới:'), 'admin: Tổng quan có thông báo phiếu mới');
-  await page.getByRole('button', { name: 'Đã xem tất cả', exact: true }).click();
-  await page.waitForTimeout(300);
-  t = await page.locator('body').innerText();
-  ok(!t.includes('Đã xem tất cả'), 'admin: bấm Đã xem tất cả thì hết thông báo chưa xem');
+  ok(!t.includes('Thông báo mới') && !t.includes('Phiếu mới:'), 'admin: Tổng quan không còn phần thông báo');
   ok(!t.includes('Cảnh báo lớp vi phạm') && !t.includes('Quy trình làm việc'), 'admin: Tổng quan không còn thẻ Cảnh báo lớp vi phạm và Quy trình làm việc');
   await page.getByRole('button', { name: 'Nhập điểm' }).click();
   await page.waitForTimeout(400);

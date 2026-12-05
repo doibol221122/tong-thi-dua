@@ -109,7 +109,7 @@ async function fillRegister(page, { name, role, className, email, password }) {
   const { ctx, page } = await newSbPage(browser, stub, { seedSession: adminUser });
   await waitText(page, 'Tuần 05');
   const t = await page.locator('body').innerText();
-  ok(t.includes('Thông báo mới') && t.includes('Đăng ký mới:'), 'register-E: Tổng quan báo đăng ký mới cho Ban thi đua');
+  ok(!t.includes('Thông báo mới') && !t.includes('Đăng ký mới:'), 'register-E: Tổng quan không còn phần thông báo');
   await page.getByRole('button', { name: 'Quản lý', exact: true }).click();
   // Quản lý chia mục theo vai trò: tài khoản admin ở mục "Tài khoản BTĐ".
   await page.getByRole('button', { name: 'Tài khoản BTĐ', exact: true }).click();
