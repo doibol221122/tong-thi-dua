@@ -1564,16 +1564,14 @@ export default function App() {
   );
 }
 
-// Cờ đỏ tự chọn lớp mình trực trong tuần hiện tại. Lớp gợi ý lấy theo
-// lịch trực từ lớp của chính cờ đỏ; chọn lớp khác vẫn được (vd trực thay).
+// Cờ đỏ tự chọn lớp mình trực trong tuần hiện tại; không gợi ý sẵn lớp trực.
 // Chặn nhập thay: lớp đã có cờ đỏ khác trực, hoặc phiếu đã nộp/duyệt thì
 // không chọn được nữa (phiếu đã duyệt là khóa hẳn, chỉ Ban thi đua mở lại).
-function DutyPicker({ state, week, homeName, myName, initialClassId, onConfirm, onCancel }: {
+function DutyPicker({ state, week, myName, initialClassId, onConfirm, onCancel }: {
   state: AppState; week: Week; homeName?: string; myName: string; initialClassId?: string;
   onConfirm: (classId: string) => void; onCancel?: () => void;
 }) {
-  const suggested = homeName ? dutyMonitored(homeName, weekNumberOf(week, state.weeks.indexOf(week) + 1)) : null;
-  const [sel, setSel] = useState(initialClassId ?? state.classes.find(c => c.name === suggested)?.id ?? '');
+  const [sel, setSel] = useState(initialClassId ?? '');
   const existing = sel ? state.scores.find(s => s.weekId === week.id && s.classId === sel) : undefined;
   const otherDuty = sel ? state.roster.find(r => r.weekId === week.id && r.classId === sel && r.active && r.name !== myName) : undefined;
   // Chỉ roster giữ lớp trực (lớp trong hồ sơ chỉ là lớp của cờ đỏ).
@@ -2285,13 +2283,9 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
             {sectionProfiles.length === 0 && !profileQuery && <p>Chưa có tài khoản nào trong mục này.</p>}
             {sectionProfiles.map(p => {
               const clsName = (p.role === 'codo' || p.role === 'viewer') ? assignedClassName(p.assigned_class_id, state.classes) : undefined;
-              // Gợi ý lớp trực theo lịch cho tuần đã gán (hoặc tuần hiện tại).
-              const dutyWk = p.role === 'codo' && clsName ? state.weeks[state.weeks.length - 1] : undefined;
-              const dutyMon = dutyWk && clsName ? dutyMonitored(clsName, weekNumberOf(dutyWk, state.weeks.indexOf(dutyWk) + 1)) : null;
               return (
               <div key={p.id} className="card" style={{ marginTop: 10 }}>
                 <p><b>{p.full_name}</b>{clsName ? (p.role === 'codo' ? ` — Cờ đỏ lớp ${clsName}` : ` — Lớp ${clsName}`) : (p.role === 'codo' || p.role === 'viewer') ? <span style={{ color: '#9ca3af' }}> — Chưa gán lớp</span> : ''} — {p.email} {session.id === p.id && <span className="badge">Tài khoản của bạn</span>}</p>
-                {dutyMon && dutyWk && <p>Theo lịch trực: {dutyWk.label}, cờ đỏ lớp {clsName} trực lớp <b>{dutyMon}</b>.</p>}
                 <div className="prof-grid">
                   <div><label>Họ và tên</label><input type="text" value={nameDrafts[p.id] ?? p.full_name} onChange={e => setNameDrafts(d => ({ ...d, [p.id]: e.target.value }))} placeholder="Nhập họ và tên" /></div>
                   <div><label>&nbsp;</label><button className="btn ghost" type="button" onClick={() => { const v = (nameDrafts[p.id] ?? p.full_name).trim(); if (v && v !== p.full_name) onProfilePatch(p.id, { full_name: v }); }}>Lưu tên</button></div>
