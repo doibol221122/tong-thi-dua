@@ -150,6 +150,16 @@ export class SbStub {
     await page.route('**/*', async route => {
       const req = route.request();
       const url = req.url();
+      if (url.includes('/api/create-account')) {
+        const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' };
+        const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) });
+        const body = JSON.parse(req.postData() || '{}');
+        stub.requests.push({ method: req.method(), url, body: req.postData() || '' });
+        if (stub.users.has(body.email)) return json(409, { error: 'Email này đã có tài khoản rồi.' });
+        const user = stub.seedUser({ email: body.email, password: body.password, full_name: body.fullName, requested_role: body.role, requested_class: body.className });
+        const profile = stub.seedProfile({ user, role: body.role, status: 'active', assigned_class_id: body.classId ?? null });
+        return json(200, { profile });
+      }
       if (!url.includes('supabase.co')) { await route.continue(); return; }
       const method = req.method();
       const bodyText = req.postData() || '';

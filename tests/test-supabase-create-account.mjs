@@ -1,0 +1,35 @@
+// Thêm tài khoản trong app (Ban thi đua tạo tài khoản dùng ngay).
+import { chromium } from 'playwright-core';
+import { readFileSync } from 'fs';
+import { EXE, SbStub, newSbPage, waitText } from './sb-stub.mjs';
+const fails = [];
+function ok(c, label) { console.log((c ? 'OK   ' : 'FAIL ') + label); if (!c) fails.push(label); }
+const seed5 = JSON.parse(readFileSync('./seed5.json', 'utf-8'));
+const stub = new SbStub(seed5);
+const admin = stub.seedUser({ email: 'admin@example.com', password: 'matkhau1', full_name: 'Ban Thi Dua', requested_role: 'viewer' });
+stub.seedProfile({ user: admin, role: 'admin', status: 'active' });
+const browser = await chromium.launch({ executablePath: EXE });
+const { ctx, page } = await newSbPage(browser, stub, { seedSession: admin });
+await waitText(page, 'Tuần 05');
+await page.getByRole('button', { name: 'Quản lý' }).click();
+await page.getByRole('button', { name: 'Tài khoản cờ đỏ' }).click();
+await page.getByRole('button', { name: 'Thêm tài khoản' }).click();
+let t = await page.locator('body').innerText();
+ok(t.includes('Thêm tài khoản cờ đỏ'), 'create-account: form thêm tài khoản cờ đỏ hiện');
+await page.locator('input[placeholder="Nhập họ và tên"]').fill('Cờ Đỏ Mới');
+await page.locator('input[placeholder="Nhập email"]').fill('codo-moi@example.com');
+await page.locator('input[placeholder="Ít nhất 6 ký tự"]').fill('matkhau1');
+await page.locator('select').last().selectOption('c0');
+await page.getByRole('button', { name: 'Tạo tài khoản' }).click();
+await waitText(page, 'Đã tạo tài khoản Cờ Đỏ Mới');
+const p = stub.profileByEmail('codo-moi@example.com');
+ok(!!p && p.role === 'codo' && p.status === 'active' && p.assigned_class_id === 'c0', 'create-account: hồ sơ cờ đỏ active đúng lớp c0');
+ok(stub.saw('POST', '/api/create-account'), 'create-account: có request POST /api/create-account');
+await page.getByRole('button', { name: 'Tài khoản GVCN' }).click();
+await page.getByRole('button', { name: 'Thêm tài khoản' }).click();
+t = await page.locator('body').innerText();
+ok(t.includes('Thêm tài khoản GVCN') && t.includes('Lớp chủ nhiệm'), 'create-account: mục GVCN có form với lớp chủ nhiệm');
+await ctx.close();
+await browser.close();
+console.log(fails.length ? `CREATE-ACCOUNT FAIL (${fails.length})` : 'CREATE-ACCOUNT ALL PASS');
+process.exit(fails.length ? 1 : 0);

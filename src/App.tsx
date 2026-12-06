@@ -3,7 +3,7 @@ import type { AppState, ClassGroup, ClassItem, DailyEntry, Details, ExtraLine, R
 import { applyDailyToDetails, assignedClassName, autoGeneralComment, DAILY_FIELDS, dailyLines, dailyTotals, calcScore, classAvg, classCoverage, classFacts, classGroup, classIdFromAssigned, cleanLogDetail, clsOf, decliningClasses, knownStudentNames, schoolTrend, studentViolationStats, commentFacts, compareAvg, deadlineInfo, detailsDiff, downloadBlob, dropLegacyWhenSplit, BAN_THI_DUA_ZALO_URL, DUTY_CLASSES, emptyDetails, emptyState, groupLabel, hocTapLines, legacyMixedClusters, logScoreIds, monthBlockOf, monthLabel, neNepLines, notSubmittedClasses, nowStr, safeFilename, sectionSums, stamp, toCsv, uid, validateDetails, validateImportedState, violationStats, weekDeadline, weekNumberOf } from './lib';
 const LOGO_SRC = `${import.meta.env.BASE_URL}logo-192.png`;
 import AuthScreen from './AuthScreen';
-import { deleteProfile, ensureProfile, fetchHistory, fetchHistoryData, fetchSharedState, getAccessToken, isSupabaseConfigured, listProfiles, saveSharedState, supabase, updateProfile } from './supabase';
+import { createAccountByAdmin, deleteProfile, ensureProfile, fetchHistory, fetchHistoryData, fetchSharedState, getAccessToken, isSupabaseConfigured, listProfiles, saveSharedState, supabase, updateProfile } from './supabase';
 import type { HistoryVersion, Profile } from './supabase';
 
 // Sự kiện trình duyệt báo app web cài được (beforeinstallprompt).
@@ -2188,6 +2188,25 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
   const openWeek = state.weeks.find(w => w.id === openWeekId);
   // Hồ sơ của mục tài khoản đang mở (codo = cờ đỏ, viewer = GVCN, admin = Ban thi đua).
   const [profileSearch, setProfileSearch] = useState(''); const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
+  const [showAdd, setShowAdd] = useState(false); const [addName, setAddName] = useState(''); const [addEmail, setAddEmail] = useState(''); const [addPass, setAddPass] = useState(''); const [addClass, setAddClass] = useState(''); const [addNote, setAddNote] = useState(''); const [addBusy, setAddBusy] = useState(false);
+  async function submitAddAccount() {
+    const role: Role = section === 'codo' ? 'codo' : section === 'gvcn' ? 'viewer' : 'admin';
+    const name = addName.trim(); const email = addEmail.trim();
+    if (!name) { setAddNote('Nhập họ và tên nhé.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setAddNote('Email chưa đúng định dạng.'); return; }
+    if (addPass.length < 6) { setAddNote('Mật khẩu tạm cần ít nhất 6 ký tự.'); return; }
+    if ((role === 'codo' || role === 'viewer') && !addClass) { setAddNote(role === 'codo' ? 'Chọn lớp của cờ đỏ nhé.' : 'Chọn lớp chủ nhiệm nhé.'); return; }
+    setAddBusy(true); setAddNote('');
+    try {
+      const clsName = state.classes.find(c => c.id === addClass)?.name ?? '';
+      await createAccountByAdmin({ fullName: name, email, password: addPass, role, classId: (role === 'codo' || role === 'viewer') ? addClass : null, className: clsName });
+      onLog('Thêm tài khoản', `${name} (${email})`);
+      setAddName(''); setAddEmail(''); setAddPass(''); setAddClass(''); setShowAdd(false);
+      setAddNote(`Đã tạo tài khoản ${name} — đăng nhập ngay bằng email và mật khẩu tạm.`);
+      onRefreshProfiles();
+    } catch (e) { setAddNote(e instanceof Error ? e.message : 'Chưa tạo được tài khoản. Thử lại nhé.'); }
+    setAddBusy(false);
+  }
   const profileQuery = profileSearch.trim().toLocaleLowerCase('vi-VN');
   const sectionProfiles = profiles.filter(p => section === 'codo' ? p.role === 'codo' : section === 'gvcn' ? p.role === 'viewer' : p.role === 'admin').filter(p => !profileQuery || `${p.full_name} ${p.email} ${assignedClassName(p.assigned_class_id, state.classes) ?? ''}`.toLocaleLowerCase('vi-VN').includes(profileQuery));
   function copyInvite() {
@@ -2213,7 +2232,20 @@ function ManageTab({ state, setState, session, onLog, onExportJson, onImportJson
         {profileQuery && sectionProfiles.length === 0 && <p>Không tìm thấy tài khoản phù hợp.</p>}
         {isSupabaseConfigured && (
           <>
-            <div className="row"><button className="btn ghost" type="button" onClick={onRefreshProfiles}>Làm mới danh sách</button></div>
+            <div className="row"><button className="btn" type="button" onClick={() => { setShowAdd(v => !v); setAddNote(''); }}>Thêm tài khoản</button><button className="btn ghost" type="button" onClick={onRefreshProfiles}>Làm mới danh sách</button></div>
+            {showAdd && <div className="card" style={{ marginTop: 10 }}>
+              <h3>Thêm tài khoản {section === 'codo' ? 'cờ đỏ' : section === 'gvcn' ? 'GVCN' : 'Ban thi đua'}</h3>
+              <div className="prof-grid">
+                <div><label>Họ và tên</label><input type="text" value={addName} onChange={e => setAddName(e.target.value)} placeholder="Nhập họ và tên" /></div>
+                <div><label>Email</label><input type="email" value={addEmail} onChange={e => setAddEmail(e.target.value)} placeholder="Nhập email" /></div>
+              </div>
+              <div className="prof-grid">
+                <div><label>Mật khẩu tạm</label><input type="text" value={addPass} onChange={e => setAddPass(e.target.value)} placeholder="Ít nhất 6 ký tự" /></div>
+                {(section === 'codo' || section === 'gvcn') && <div><label>{section === 'codo' ? 'Lớp của cờ đỏ' : 'Lớp chủ nhiệm'}</label><select value={addClass} onChange={e => setAddClass(e.target.value)}><option value="">— Chọn lớp —</option>{state.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
+              </div>
+              <div className="row" style={{ marginTop: 8 }}><button className="btn green" type="button" disabled={addBusy} onClick={() => void submitAddAccount()}>{addBusy ? 'Đang tạo…' : 'Tạo tài khoản'}</button></div>
+            </div>}
+            {addNote && <p>{addNote}</p>}
             {sectionProfiles.length === 0 && !profileQuery && <p>Chưa có tài khoản nào trong mục này.</p>}
             {sectionProfiles.map(p => {
               const clsName = (p.role === 'codo' || p.role === 'viewer') ? assignedClassName(p.assigned_class_id, state.classes) : undefined;

@@ -127,6 +127,21 @@ export async function ensureProfile(user: User): Promise<Profile> {
   return data as Profile;
 }
 
+export async function createAccountByAdmin(input: { fullName: string; email: string; password: string; role: Role; classId: string | null; className: string }): Promise<Profile> {
+  if (!supabase) throw new Error('Chưa cấu hình Supabase.');
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Chưa đăng nhập.');
+  const res = await fetch('/api/create-account', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(input),
+  });
+  const out = await res.json().catch(() => null) as { profile?: Profile; error?: string } | null;
+  if (!res.ok || !out?.profile) throw new Error(out?.error || 'Chưa tạo được tài khoản. Thử lại nhé.');
+  return out.profile;
+}
+
 export async function listProfiles(): Promise<Profile[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
