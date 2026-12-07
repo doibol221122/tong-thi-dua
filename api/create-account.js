@@ -52,6 +52,7 @@ export async function POST(request) {
   if ((role === 'codo' || role === 'viewer') && !classId) return json(400, { error: 'Chọn lớp cho tài khoản này nhé.' });
 
   const svcHeaders = { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' };
+  let newId = null;
   const createRes = await fetch(`${url}/auth/v1/admin/users`, {
     method: 'POST',
     headers: svcHeaders,
@@ -63,22 +64,45 @@ export async function POST(request) {
     }),
   });
   const created = await createRes.json().catch(() => null);
-  if (!createRes.ok || !created?.id) {
+  if (createRes.ok && created?.id) {
+    newId = created.id;
+  } else {
     const msg = String(created?.msg || created?.message || '');
-    if (/already|exists|registered/i.test(msg)) return json(409, { error: 'Email này đã có tài khoản rồi.' });
-    return json(502, { error: 'Chưa tạo được tài khoản đăng nhập. Thử lại nhé.' });
+    if (/already|exists|registered/i.test(msg)) {
+      // Email đã có tài khoản đăng nhập nhưng chưa có hồ sơ (lần tạo
+      // trước dở dang): tìm lại id để tạo tiếp hồ sơ, không bắt nhập lại.
+      const listRes = await fetch(`${url}/auth/v1/admin/users?per_page=200`, { headers: svcHeaders });
+      const list = await listRes.json().catch(() => null);
+      const found = Array.isArray(list?.users) ? list.users.find(u => String(u.email || '').toLowerCase() === email) : null;
+      if (!found?.id) return json(409, { error: 'Email này đã có tài khoản rồi.' });
+      newId = found.id;
+    } else {
+      return json(502, { error: 'Chưa tạo được tài khoản đăng nhập. Thử lại nhé.' });
+    }
   }
-  const newId = created.id;
 
   // Hồ sơ: chèn bằng service role (trigger clamp_new_profile có thể ép
   // vai trò/trạng thái), rồi đặt lại đúng vai trò/trạng thái/lớp bằng
   // phiên admin — enforce_profile_update_columns cho admin qua.
-  const insertRes = await fetch(`${url}/rest/v1/profiles`, {
+  const insertBody = { id: newId, email, full_name: fullName, role, status: 'active', assigned_class_id: classId, assigned_week_id: null };
+  let insertRes = await fetch(`${url}/rest/v1/profiles`, {
     method: 'POST',
     headers: { ...svcHeaders, Prefer: 'return=representation' },
-    body: JSON.stringify({ id: newId, email, full_name: fullName, role, status: 'active', assigned_class_id: classId, assigned_week_id: null }),
+    body: JSON.stringify(insertBody),
   });
-  if (!insertRes.ok) return json(502, { error: 'Đã tạo đăng nhập nhưng chưa tạo được hồ sơ. Thử lại nhé.' });
+  let inserted = await insertRes.json().catch(() => null);
+  if (!insertRes.ok) {
+    // Ghi lại lý do thật của máy chủ để Ban thi đua thấy, rồi thử chèn
+    // tối giản (không kèm lớp) — lớp sẽ gán lại bằng phiên admin ở dưới.
+    const detail = String(inserted?.message || inserted?.msg || '');
+    insertRes = await fetch(`${url}/rest/v1/profiles`, {
+      method: 'POST',
+      headers: { ...svcHeaders, Prefer: 'return=representation' },
+      body: JSON.stringify({ id: newId, email, full_name: fullName, role, status: 'active' }),
+    });
+    inserted = await insertRes.json().catch(() => null);
+    if (!insertRes.ok) return json(502, { error: 'Đã tạo đăng nhập nhưng chưa tạo được hồ sơ. Thử lại nhé.' + (detail ? ` (Máy chủ báo: ${detail})` : '') });
+  }
 
   const patchRes = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(newId)}`, {
     method: 'PATCH',
@@ -87,6 +111,10 @@ export async function POST(request) {
   });
   const patched = await patchRes.json().catch(() => null);
   const profile = Array.isArray(patched) ? patched[0] : null;
-  if (!patchRes.ok || !profile) return json(502, { error: 'Đã tạo tài khoản nhưng chưa đặt được vai trò/lớp. Kiểm tra lại trong Quản lý nhé.' });
-  return json(200, { profile: { id: profile.id, email: profile.email, full_name: profile.full_name, role: profile.role, status: profile.status, assigned_class_id: profile.assigned_class_id } });
+  if (profile) return json(200, { profile: { id: profile.id, email: profile.email, full_name: profile.full_name, role: profile.role, status: profile.status, assigned_class_id: profile.assigned_class_id } });
+  // Hồ sơ đã có (từ bước chèn), chỉ chưa đặt được vai trò/lớp bằng
+  // phiên admin: trả về hồ sơ để Ban thi đua gán lớp/duyệt trong Quản lý.
+  const row = Array.isArray(inserted) ? inserted[0] : null;
+  if (row) return json(200, { profile: { id: row.id, email: row.email, full_name: row.full_name, role: row.role, status: row.status, assigned_class_id: row.assigned_class_id }, note: 'Chưa đặt được lớp — gán lớp trong Quản lý nhé.' });
+  return json(502, { error: 'Đã tạo tài khoản nhưng chưa đặt được vai trò/lớp. Kiểm tra lại trong Quản lý nhé.' });
 }
