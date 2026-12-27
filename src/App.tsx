@@ -224,7 +224,7 @@ function Clock() {
     return () => window.clearInterval(t);
   }, []);
   const weekday = now.toLocaleDateString('vi-VN', { weekday: 'long' });
-  const wd = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+  const wd = (weekday.charAt(0).toUpperCase() + weekday.slice(1)).replace('Chủ Nhật', 'Chủ nhật');
   const date = now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const time = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return <p className="clock">{wd}, {date} • {time}</p>;

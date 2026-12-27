@@ -27,7 +27,7 @@ async function newPage(seed, session) {
   const { ctx, page } = await newPage(seed5, { role: 'admin', name: 'Ban thi đua' });
   // Đồng hồ ngày/giờ hiện tại ở header, tự chạy từng giây.
   ok((await page.locator('.top .clock').count()) === 1, 'header: có đồng hồ ngày/giờ');
-  const clockRe = /^Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy|Chủ nhật), \d{2}\/\d{2}\/\d{4} • \d{2}:\d{2}:\d{2}$/;
+  const clockRe = /^(Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật), \d{2}\/\d{2}\/\d{4} • \d{2}:\d{2}:\d{2}$/;
   const clock1 = (await page.locator('.top .clock').innerText()).trim();
   ok(clockRe.test(clock1), 'header: đồng hồ đúng dạng "Thứ Tư, 25/11/2026 • 08:25:33" (thấy: ' + clock1 + ')');
   const today = await page.evaluate(() => new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }));
