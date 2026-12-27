@@ -988,6 +988,44 @@ export function studentViolationStats(state: AppState): StudentViolationStat[] {
     .sort((a, b) => b.count - a.count || b.weeks - a.weeks || a.name.localeCompare(b.name, 'vi'));
 }
 
+export interface StudentViolationRow { name: string; total: number; details: { weekLabel: string; label: string; count: number }[] }
+export interface ClassViolations { classId: string; className: string; students: StudentViolationRow[]; total: number }
+// Danh sách học sinh vi phạm theo lớp trong các tuần được chọn (phiếu đã
+// nộp/đã duyệt): gom tên HS ở từng mục vi phạm + ô ghi chung "HS vi phạm",
+// đếm lượt theo từng tuần/mục để xuất Word gửi GVCN/Ban thi đua.
+export function violationsByClass(state: AppState, weekIds: string[]): ClassViolations[] {
+  const labelOf = (key: string) => VIOLATION_FIELDS.find(f => f.key === key)?.label ?? key;
+  const weekLabelOf = (id: string) => state.weeks.find(w => w.id === id)?.label ?? id;
+  const chosen = new Set(weekIds);
+  return state.classes.map(cls => {
+    const map = new Map<string, StudentViolationRow & { byKey: Map<string, number> }>();
+    for (const sc of state.scores) {
+      if (sc.classId !== cls.id || !chosen.has(sc.weekId)) continue;
+      if (sc.status !== 'approved' && sc.status !== 'submitted') continue;
+      const add = (rawName: string, label: string) => {
+        const name = fixPersonName(rawName);
+        if (!name) return;
+        const id = name.toLocaleLowerCase('vi-VN');
+        const cur = map.get(id) ?? { name, total: 0, details: [], byKey: new Map<string, number>() };
+        cur.total += 1;
+        const k = `${sc.weekId}|${label}`;
+        cur.byKey.set(k, (cur.byKey.get(k) ?? 0) + 1);
+        map.set(id, cur);
+      };
+      for (const [key, raw] of Object.entries(sc.details.violNames ?? {})) {
+        for (const name of splitStudentNames(raw)) add(name, labelOf(key));
+      }
+      for (const name of splitStudentNames(sc.details.names)) add(name, 'Vi phạm (ghi chung)');
+    }
+    const students = [...map.values()].map(x => ({
+      name: x.name, total: x.total,
+      details: [...x.byKey.entries()].map(([k, count]) => { const [wid, label] = k.split('|'); return { weekLabel: weekLabelOf(wid), label, count }; })
+        .sort((a, b) => a.weekLabel.localeCompare(b.weekLabel, 'vi', { numeric: true }) || a.label.localeCompare(b.label, 'vi')),
+    })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
+    return { classId: cls.id, className: cls.name, students, total: students.reduce((a, x) => a + x.total, 0) };
+  });
+}
+
 export function knownStudentNames(state: AppState): string[] {
   const seen = new Map<string, string>();
   for (const s of state.scores) {

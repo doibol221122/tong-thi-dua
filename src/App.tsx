@@ -245,6 +245,8 @@ export default function App() {
   const [conflict, setConflict] = useState(false);
   const [syncRetry, setSyncRetry] = useState(0);
   const [saveErrDismissed, setSaveErrDismissed] = useState(false);
+  const [violPickerOpen, setViolPickerOpen] = useState(false);
+  const [violWeeks, setViolWeeks] = useState<string[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [useLocalOnly, setUseLocalOnly] = useState(false);
@@ -1180,6 +1182,24 @@ export default function App() {
     try { const { exportClassDocx } = await import('./docxExport'); const blob = await exportClassDocx(state, currentScore); downloadBlob(blob, safeFilename(`PHIEU_${state.classes.find(c => c.id === currentScore.classId)?.name ?? ''}_${week?.label ?? ''}_${stamp()}.docx`)); setMsg('Đã tải file .docx phiếu lớp.'); }
     catch { setErrs(['Không xuất được file .docx phiếu lớp.']); }
   }
+  function openViolPicker() {
+    const idx = Math.max(0, state.weeks.findIndex(w => w.id === effectiveWeekId));
+    setViolWeeks(state.weeks.slice(0, idx + 1).map(w => w.id));
+    setViolPickerOpen(true);
+  }
+  async function doExportViolations() {
+    const weeks = state.weeks.filter(w => violWeeks.includes(w.id));
+    if (!weeks.length) return;
+    try {
+      const { exportViolationsDocx } = await import('./docxExport');
+      const blob = await exportViolationsDocx(state, weeks);
+      const range = weeks.length === 1 ? weeks[0].label : `${weeks[0].label}-${weeks[weeks.length - 1].label}`;
+      downloadBlob(blob, safeFilename(`DANH_SACH_HS_VI_PHAM_${range}_${stamp()}.docx`));
+      update(s => s, 'Xuất danh sách HS vi phạm', range);
+      setViolPickerOpen(false);
+      setMsg(`Đã tải danh sách học sinh vi phạm theo lớp (${range}).`);
+    } catch { setErrs(['Không xuất được danh sách học sinh vi phạm. Thử lại sau.']); }
+  }
   function exportCsv() {
     if (!week) return;
     const rows = state.scores.filter(s => s.weekId === week.id && s.status === 'approved')
@@ -1546,7 +1566,7 @@ export default function App() {
                 </li>); })}
               {rankedScores.length === 0 && <li>Chưa có lớp nào được duyệt trong tuần này{rankGroup === 'all' ? '' : ` ở ${groupLabel(rankGroup)}`}.</li>}
             </ol>
-            <div className="exportgrid"><button className="btn ghost" type="button" onClick={doExportDocxWeek}>Xuất Word (.docx)</button><button className="btn ghost" type="button" onClick={doExportDocxWeekNoRank}>Xuất .docx (không xếp hạng)</button><button className="btn ghost" type="button" onClick={exportCsv}>Tải CSV</button><button className="btn ghost" type="button" onClick={copyZalo}>Chép gửi Zalo</button><button className="btn ghost" type="button" onClick={downloadRankingImage}>Tải ảnh xếp hạng</button><button className="btn ghost" type="button" onClick={() => window.print()}>In bảng xếp hạng</button></div>
+            <div className="exportgrid"><button className="btn ghost" type="button" onClick={doExportDocxWeek}>Xuất Word (.docx)</button><button className="btn ghost" type="button" onClick={doExportDocxWeekNoRank}>Xuất .docx (không xếp hạng)</button><button className="btn ghost" type="button" onClick={exportCsv}>Tải CSV</button><button className="btn ghost" type="button" onClick={copyZalo}>Chép gửi Zalo</button><button className="btn ghost" type="button" onClick={downloadRankingImage}>Tải ảnh xếp hạng</button><button className="btn ghost" type="button" onClick={() => window.print()}>In bảng xếp hạng</button><button className="btn ghost" type="button" onClick={openViolPicker}>HS vi phạm theo lớp (.docx)</button></div>
             <GeneralCommentCard key={`${week.id}-${state.settings.generalPros}-${state.settings.generalCons}`} state={state} weekId={week.id} weekLabel={week.label} isAdmin={session.role === 'admin'} onSave={(pros, cons) => { update(prev => ({ ...prev, settings: { ...prev.settings, generalPros: pros, generalCons: cons } }), 'Lưu nhận xét chung', week.label); setMsg('Đã lưu nhận xét chung. File .docx sẽ dùng bản này.'); }} />
             {session.role === 'admin' && <div className="divider">{week.submittedAt ? <button className="btn grey" type="button" onClick={reopenWeek}>Mở lại tuần</button> : <button className="btn green" type="button" onClick={closeWeek}>Nộp &amp; chốt tuần này</button>}</div>}
             </>) : (<>
@@ -1593,6 +1613,32 @@ export default function App() {
             <div className="row" style={{ marginTop: 12 }}>
               <button className="btn grey" type="button" onClick={() => setSaveErrDismissed(true)}>Đã hiểu</button>
               <button className="btn" type="button" onClick={() => { setSaveErrDismissed(true); setSyncErr(''); setSyncStatus('saving'); setSyncRetry(r => r + 1); }}>Thử lưu lại</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {violPickerOpen && (
+        <div className="confirm-overlay" style={{ zIndex: 80 }} role="dialog" aria-modal="true" aria-label="Chọn tuần tải danh sách học sinh vi phạm">
+          <div className="card confirm-box" style={{ maxWidth: 520 }}>
+            <h2>Tải danh sách HS vi phạm theo lớp</h2>
+            <p>Tích các tuần muốn đưa vào file Word (mặc định từ tuần đầu đến tuần đang xem):</p>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <button className="btn ghost" type="button" onClick={() => { const idx = Math.max(0, state.weeks.findIndex(w => w.id === effectiveWeekId)); setViolWeeks(state.weeks.slice(0, idx + 1).map(w => w.id)); }}>Tuần đầu → tuần hiện tại</button>
+              <button className="btn ghost" type="button" onClick={() => setViolWeeks(state.weeks.map(w => w.id))}>Tất cả các tuần</button>
+              <button className="btn ghost" type="button" onClick={() => setViolWeeks([])}>Bỏ chọn hết</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(118px,1fr))', gap: 6, margin: '12px 0', maxHeight: '46vh', overflowY: 'auto' }}>
+              {state.weeks.map(w => (
+                <label key={w.id} style={{ display: 'flex', gap: 6, alignItems: 'center', border: '1px solid var(--line)', borderRadius: 10, padding: '7px 9px', cursor: 'pointer', background: violWeeks.includes(w.id) ? 'var(--brand-soft)' : '#fff' }}>
+                  <input type="checkbox" checked={violWeeks.includes(w.id)} onChange={e => setViolWeeks(prev => e.target.checked ? [...prev, w.id] : prev.filter(x => x !== w.id))} />
+                  <span>{w.label}</span>
+                </label>
+              ))}
+            </div>
+            <p style={{ color: 'var(--muted)', fontSize: 13.5 }}>Đã chọn {violWeeks.length}/{state.weeks.length} tuần. File gồm đủ các lớp, mỗi lớp một bảng học sinh vi phạm kèm chi tiết từng tuần.</p>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn grey" type="button" onClick={() => setViolPickerOpen(false)}>Hủy</button>
+              <button className="btn" type="button" disabled={!violWeeks.length} onClick={() => void doExportViolations()}>Tải file Word</button>
             </div>
           </div>
         </div>

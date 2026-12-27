@@ -1,7 +1,7 @@
 // Xuất .docx đúng mẫu TỔNG HỢP THI ĐUA TUẦN 04 (THPT Hùng Vương-Quảng Phú)
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle } from 'docx';
 import type { AppState, Score, Week } from './lib';
-import { autoGeneralComment, calcScore, classAvg, classCoverage, clsOf, compareAvg, fixPersonName, fixSentence, hocTapLines, neNepLines } from './lib';
+import { autoGeneralComment, calcScore, classAvg, classCoverage, clsOf, compareAvg, fixPersonName, fixSentence, hocTapLines, neNepLines, violationsByClass } from './lib';
 
 const FONT = 'Times New Roman';
 type Align = (typeof AlignmentType)[keyof typeof AlignmentType];
@@ -234,5 +234,45 @@ export async function exportClassDocx(s: AppState, sc: Score): Promise<Blob> {
       signRows(s),
     ] }],
   });
+  return Packer.toBlob(doc);
+}
+
+// Danh sách học sinh vi phạm theo lớp trong các tuần Ban thi đua tích
+// chọn (vd từ Tuần 1 đến tuần hiện tại): mỗi lớp một bảng TT | Họ và tên |
+// Chi tiết vi phạm (tuần — mục) | Tổng lượt, sắp xếp HS vi phạm nhiều lên trước.
+export async function exportViolationsDocx(s: AppState, weeks: Week[]): Promise<Blob> {
+  const byClass = violationsByClass(s, weeks.map(w => w.id));
+  const range = weeks.length === 1 ? weeks[0].label : `${weeks[0].label} đến ${weeks[weeks.length - 1].label}`;
+  const cols = [450, 2200, 5710, 1000];
+  const children: (Paragraph | Table)[] = [
+    ...headerRows(s, 'DANH SÁCH HỌC SINH VI PHẠM', `Theo lớp — ${range}`, weeks.map(w => w.label).join(', ')),
+  ];
+  for (const cls of byClass) {
+    children.push(p(`Lớp ${cls.className} — ${cls.students.length} học sinh, ${cls.total} lượt vi phạm`, { bold: true, size: 14 }));
+    if (!cls.students.length) {
+      children.push(p('Không có học sinh vi phạm được ghi tên trong các tuần đã chọn.', { italic: true }));
+      continue;
+    }
+    children.push(new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: cols,
+      rows: [
+        new TableRow({ tableHeader: true, children: [
+          cell('TT', { bold: true, align: AlignmentType.CENTER, w: cols[0] }),
+          cell('HỌ VÀ TÊN', { bold: true, align: AlignmentType.CENTER, w: cols[1] }),
+          cell('CHI TIẾT VI PHẠM', { bold: true, align: AlignmentType.CENTER, w: cols[2] }),
+          cell('TỔNG LƯỢT', { bold: true, align: AlignmentType.CENTER, w: cols[3] }),
+        ] }),
+        ...cls.students.map((st, i) => new TableRow({ children: [
+          cell(String(i + 1), { align: AlignmentType.CENTER, w: cols[0] }),
+          cell(st.name, { bold: true, w: cols[1] }),
+          cellLines(st.details.map(d => `${d.weekLabel}: ${d.label}${d.count > 1 ? ` (${d.count} lượt)` : ''}`), cols[2]),
+          cell(String(st.total), { bold: true, align: AlignmentType.CENTER, w: cols[3] }),
+        ] })),
+      ],
+    }));
+    children.push(new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }));
+  }
+  children.push(signRows(s));
+  const doc = new Document({ sections: [{ children }] });
   return Packer.toBlob(doc);
 }
