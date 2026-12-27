@@ -274,8 +274,8 @@ export function absentTotalOf(d: Details): number { return num(d.absentPermit) +
 // ("Đi muộn: 2 lượt (-4)"). Nếu tên và số lượt không khớp nhau (một HS
 // vi phạm nhiều lần, hoặc ghi thừa tên) thì số lượt vẫn hiện sau tên
 // ("Mang dép lê: Lan Anh (4 lượt) (-4)").
-export function violLine(d: Details, key: string, label: string, count: number, points: number, unit = 'lượt'): string {
-  const names = (d.violNames?.[key] ?? '').trim();
+export function violLine(d: Details, key: string, label: string, count: number, points: number, unit = 'lượt', fix = false): string {
+  const names = fix ? fixNameList(d.violNames?.[key] ?? '') : (d.violNames?.[key] ?? '').trim();
   if (!names) return `${label}: ${count}${unit ? ' ' + unit : ''} (${points})`;
   const nNames = names.split(',').filter(s => s.trim()).length;
   const extra = count !== nNames ? ` (${count}${unit ? ' ' + unit : ''})` : '';
@@ -284,17 +284,64 @@ export function violLine(d: Details, key: string, label: string, count: number, 
 // Dòng vi phạm đã được miễn vì tích 100% (không tính điểm, chỉ để người
 // duyệt phiếu thấy số liệu đã nhập): "Đi muộn: 2 lượt (đã miễn vì tích
 // 100% không vắng)". Tên HS (nếu có) hiện như violLine.
-export function violLineWaived(d: Details, key: string, label: string, count: number, reason: string, unit = 'lượt'): string {
-  const names = (d.violNames?.[key] ?? '').trim();
+export function violLineWaived(d: Details, key: string, label: string, count: number, reason: string, unit = 'lượt', fix = false): string {
+  const names = fix ? fixNameList(d.violNames?.[key] ?? '') : (d.violNames?.[key] ?? '').trim();
   if (!names) return `${label}: ${count}${unit ? ' ' + unit : ''} (${reason})`;
   const nNames = names.split(',').filter(s => s.trim()).length;
   const extra = count !== nNames ? ` (${count}${unit ? ' ' + unit : ''})` : '';
   return `${label}: ${names}${extra} (${reason})`;
 }
+// ===== Chuẩn hóa chính tả khi xuất file =====
+// Cờ đỏ nhập tay nên tên HS, ghi chú cộng/trừ, ý kiến, nhận xét chung hay
+// sai hoa/thường, thừa khoảng trắng, thiếu dấu câu. Khi xuất file (docx,
+// CSV, in phiếu) app tự chỉnh lại cho đúng chính tả; dữ liệu gốc trong hệ
+// thống không bị sửa.
+const SPELLING_FIXES: [RegExp, string][] = [
+  [/(?<![\p{L}])xử lý(?![\p{L}])/giu, 'xử lí'],
+  [/(?<![\p{L}])quản lý(?![\p{L}])/giu, 'quản lí'],
+  [/(?<![\p{L}])lý do(?![\p{L}])/giu, 'lí do'],
+  [/(?<![\p{L}])kỷ luật(?![\p{L}])/giu, 'kỉ luật'],
+  [/(?<![\p{L}])vật lý(?![\p{L}])/giu, 'vật lí'],
+  [/(?<![\p{L}])tâm lý(?![\p{L}])/giu, 'tâm lí'],
+  [/(?<![\p{L}])địa lý(?![\p{L}])/giu, 'địa lí'],
+];
+function applySpellingFixes(t: string): string {
+  let out = t;
+  for (const [re, rep] of SPELLING_FIXES) out = out.replace(re, m => m[0] === m[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep);
+  // Mã lớp viết thường -> viết hoa: 10b1 -> 10B1, 12c5 -> 12C5.
+  out = out.replace(/\b(1[0-2])([a-zA-Z])(\d)\b/g, (_m, a, b, c) => `${a}${b.toUpperCase()}${c}`);
+  return out;
+}
+function tidySpaces(t: string): string {
+  return t.replace(/\s+/g, ' ').replace(/\s+([,.;:!?%)])/g, '$1').replace(/([(])\s+/g, '$1').replace(/([,;:!?])(?=\S)/g, '$1 ').trim();
+}
+// Viết hoa chữ cái đầu mỗi từ của một tên người: "nguyễn văn a" -> "Nguyễn Văn A".
+export function fixPersonName(name: string): string {
+  return tidySpaces(name).split(' ').map(w => w ? w[0].toLocaleUpperCase('vi-VN') + w.slice(1).toLocaleLowerCase('vi-VN') : w).join(' ');
+}
+// Danh sách tên HS ngăn cách bằng dấu phẩy/chấm phẩy -> "Thanh, Hòa".
+export function fixNameList(names: string): string {
+  return names.split(/[,;]/).map(x => fixPersonName(x)).filter(Boolean).join(', ');
+}
+// Chuẩn hóa một câu/đoạn văn tự do: khoảng trắng, dấu câu, viết hoa đầu
+// câu, sửa một số lỗi chính tả thường gặp. endPeriod=true thì bảo đảm
+// câu kết thúc bằng dấu chấm.
+export function fixSentence(text: string, endPeriod = false): string {
+  let t = tidySpaces(applySpellingFixes(text ?? ''));
+  if (!t) return t;
+  t = t.replace(/(^|[.!?]\s+)(\p{Ll})/gu, (_m, pre, ch) => pre + ch.toLocaleUpperCase('vi-VN'));
+  if (endPeriod && !/[.!?…]$/.test(t)) t += '.';
+  return t;
+}
+// Ghi chú ngắn (dòng cộng/trừ khác): viết hoa chữ đầu, không thêm dấu chấm.
+export function fixNoteText(text: string): string {
+  return fixSentence(text).replace(/\.+$/, '');
+}
+
 // Hậu tố tên HS vắng không phép cho dòng Vắng (" — Minh, Quân (-5)").
 // Chỉ in khi thật sự có vắng không phép (không in "(-0)").
-export function absentNamesSuffix(d: Details): string {
-  const names = (d.violNames?.['absentNoPermit'] ?? '').trim();
+export function absentNamesSuffix(d: Details, fix = false): string {
+  const names = fix ? fixNameList(d.violNames?.['absentNoPermit'] ?? '') : (d.violNames?.['absentNoPermit'] ?? '').trim();
   if (!names || (d.absentNoPermit ?? 0) <= 0) return '';
   return ` — ${names} (-${(d.absentNoPermit ?? 0) * 5})`;
 }
@@ -679,7 +726,7 @@ export function validateImportedState(p: unknown): { ok: true; state: AppState }
     },
   };
 }
-export function hocTapLines(d: Details): string[] {
+export function hocTapLines(d: Details, fix = false): string[] {
   const out: string[] = [];
   const total = d.hoursTot + d.hoursKha + d.hoursTb + d.hoursYeu;
   // Tích 100% giờ Tốt thì phiếu ghi 100% tốt ngay cả khi chưa nhập số giờ.
@@ -697,19 +744,19 @@ export function hocTapLines(d: Details): string[] {
     out.push(`Giờ tốt: ${d.hoursTot} tốt, ${d.hoursKha} khá${d.hoursTb ? `, ${d.hoursTb} trung bình` : ''}${d.hoursYeu ? `, ${d.hoursYeu} yếu` : ''}${minus ? ` (-${minus}đ)` : ''}`);
   }
   if (d.goodHigh) out.push(`Điểm tốt (≥5): ${d.goodHigh} (+${d.goodHigh}đ)`);
-  if (d.goodLow) out.push(violLine(d, 'goodLow', 'Điểm dưới 5', d.goodLow, -d.goodLow, ''));
-  if (num(d.studyNoLearn)) out.push(violLine(d, 'studyNoLearn', 'Không học bài', num(d.studyNoLearn), -(num(d.studyNoLearn))));
-  if (num(d.studyNoPrepare)) out.push(violLine(d, 'studyNoPrepare', 'Không soạn bài', num(d.studyNoPrepare), -(num(d.studyNoPrepare))));
-  if (num(d.studyNoMaterial)) out.push(violLine(d, 'studyNoMaterial', 'Không mang tài liệu, đồ dùng học tập', num(d.studyNoMaterial), -(num(d.studyNoMaterial))));
-  if (num(d.studyViol)) out.push(violLine(d, 'studyViol', 'Vi phạm học tập', num(d.studyViol), -(num(d.studyViol))));
-  if (d.cheating) out.push(violLine(d, 'cheating', 'Gian lận trong thi', d.cheating, -(d.cheating * 10)));
+  if (d.goodLow) out.push(violLine(d, 'goodLow', 'Điểm dưới 5', d.goodLow, -d.goodLow, '', fix));
+  if (num(d.studyNoLearn)) out.push(violLine(d, 'studyNoLearn', 'Không học bài', num(d.studyNoLearn), -(num(d.studyNoLearn)), 'lượt', fix));
+  if (num(d.studyNoPrepare)) out.push(violLine(d, 'studyNoPrepare', 'Không soạn bài', num(d.studyNoPrepare), -(num(d.studyNoPrepare)), 'lượt', fix));
+  if (num(d.studyNoMaterial)) out.push(violLine(d, 'studyNoMaterial', 'Không mang tài liệu, đồ dùng học tập', num(d.studyNoMaterial), -(num(d.studyNoMaterial)), 'lượt', fix));
+  if (num(d.studyViol)) out.push(violLine(d, 'studyViol', 'Vi phạm học tập', num(d.studyViol), -(num(d.studyViol)), 'lượt', fix));
+  if (d.cheating) out.push(violLine(d, 'cheating', 'Gian lận trong thi', d.cheating, -(d.cheating * 10), 'lượt', fix));
   if (d.bonusYouth) out.push(`Công trình thanh niên: +${d.bonusYouth * 20}đ`);
   if (d.bonusSweep) out.push(`Quét sân: +${d.bonusSweep * 10}đ`);
   if (d.bonusNtvt) out.push(`NTVT: +${d.bonusNtvt * 10}đ`);
-  (d.extraPlus ?? []).filter(x => x.points > 0 || x.note.trim()).forEach(x => out.push(`${x.note.trim() || 'Cộng khác'}: +${Math.max(0, x.points || 0)}đ`));
+  (d.extraPlus ?? []).filter(x => x.points > 0 || x.note.trim()).forEach(x => out.push(`${(fix ? fixNoteText(x.note) : x.note.trim()) || 'Cộng khác'}: +${Math.max(0, x.points || 0)}đ`));
   return out.length ? out : ['—'];
 }
-export function neNepLines(d: Details): string[] {
+export function neNepLines(d: Details, fix = false): string[] {
   const out: string[] = [];
   if (isNoAbsentLate(d)) {
     out.push('Không vắng, không đi muộn: +10đ');
@@ -718,58 +765,58 @@ export function neNepLines(d: Details): string[] {
     // bình thường (vắng có phép vốn không bị trừ điểm).
     if (absentTotalOf(d) > 0) {
       if (d.absentNoPermit > 0) {
-        const names = (d.violNames?.['absentNoPermit'] ?? '').trim();
+        const names = fix ? fixNameList(d.violNames?.['absentNoPermit'] ?? '') : (d.violNames?.['absentNoPermit'] ?? '').trim();
         out.push(`Vắng: ${absentTotalOf(d)} (${d.absentPermit}p, ${d.absentNoPermit}Kp)${names ? ` — ${names}` : ''} (đã miễn vì tích 100% không vắng)`);
       } else {
         out.push(`Vắng: ${absentTotalOf(d)} (${d.absentPermit}p, 0Kp)`);
       }
     }
-    if (num(d.lateLate)) out.push(violLineWaived(d, 'lateLate', 'Đi muộn', num(d.lateLate), 'đã miễn vì tích 100% không vắng'));
-    if (num(d.late)) out.push(violLineWaived(d, 'late', 'Đi muộn, sinh hoạt 15p tự ý ra ngoài', num(d.late), 'đã miễn vì tích 100% không vắng'));
-  } else if (absentTotalOf(d)) out.push(`Vắng: ${absentTotalOf(d)} (${d.absentPermit}p, ${d.absentNoPermit}Kp)${absentNamesSuffix(d)}`);
+    if (num(d.lateLate)) out.push(violLineWaived(d, 'lateLate', 'Đi muộn', num(d.lateLate), 'đã miễn vì tích 100% không vắng', 'lượt', fix));
+    if (num(d.late)) out.push(violLineWaived(d, 'late', 'Đi muộn, sinh hoạt 15p tự ý ra ngoài', num(d.late), 'đã miễn vì tích 100% không vắng', 'lượt', fix));
+  } else if (absentTotalOf(d)) out.push(`Vắng: ${absentTotalOf(d)} (${d.absentPermit}p, ${d.absentNoPermit}Kp)${absentNamesSuffix(d, fix)}`);
   // Đã tích 100% không vắng, không đi muộn thì các dòng vắng/muộn lỡ nhập
   // hiện ở trên dạng đã miễn; tự ý ra ngoài 15p vẫn hiện vì là lỗi khác.
-  if (!isNoAbsentLate(d) && num(d.lateLate)) out.push(violLine(d, 'lateLate', 'Đi muộn', num(d.lateLate), -(num(d.lateLate) * 2)));
-  if (num(d.lateOut)) out.push(violLine(d, 'lateOut', 'Tự ý ra ngoài trong sinh hoạt 15p', num(d.lateOut), -(num(d.lateOut) * 2)));
-  if (!isNoAbsentLate(d) && num(d.late)) out.push(violLine(d, 'late', 'Đi muộn, sinh hoạt 15p tự ý ra ngoài', num(d.late), -(num(d.late) * 2)));
-  if (d.noisy) out.push(violLine(d, 'noisy', 'Lớp ồn trong sinh hoạt 15p', d.noisy, -(d.noisy * 5)));
-  if (num(d.workPrivate)) out.push(violLine(d, 'workPrivate', 'Làm việc riêng', num(d.workPrivate), -(num(d.workPrivate) * 2)));
-  if (num(d.workNotSerious)) out.push(violLine(d, 'workNotSerious', 'Không nghiêm túc', num(d.workNotSerious), -(num(d.workNotSerious) * 2)));
-  if (num(d.workSleep)) out.push(violLine(d, 'workSleep', 'Ngủ gục', num(d.workSleep), -(num(d.workSleep) * 2)));
-  if (num(d.privateWork)) out.push(violLine(d, 'privateWork', 'Làm việc riêng, không nghiêm túc, ngủ gục', num(d.privateWork), -(num(d.privateWork) * 2)));
-  if (d.lateDuty) out.push(violLine(d, 'lateDuty', 'Trực nhật muộn', d.lateDuty, -(d.lateDuty * 2), 'lần'));
-  if (d.dirty) out.push(violLine(d, 'dirty', 'Lớp bẩn', d.dirty, -(d.dirty * 5)));
-  if (num(d.trashDesk)) out.push(violLine(d, 'trashDesk', 'Rác trong hộc bàn', num(d.trashDesk), -(num(d.trashDesk) * 2)));
-  if (num(d.lightsLeftOn)) out.push(violLine(d, 'lightsLeftOn', 'Không tắt điện ra về', num(d.lightsLeftOn), -(num(d.lightsLeftOn) * 5)));
-  if (num(d.binNotCleaned)) out.push(violLine(d, 'binNotCleaned', 'Không lặn thùng', num(d.binNotCleaned), -(num(d.binNotCleaned))));
-  if (num(d.foodEat)) out.push(violLine(d, 'foodEat', 'Ăn/mang đồ ăn vào lớp', num(d.foodEat), -(num(d.foodEat) * 2)));
-  if (num(d.foodPhone)) out.push(violLine(d, 'foodPhone', 'Không bỏ điện thoại vào tủ', num(d.foodPhone), -(num(d.foodPhone) * 2)));
-  if (num(d.food)) out.push(violLine(d, 'food', 'Ăn/mang đồ ăn vào lớp', num(d.food), -(num(d.food) * 2)));
-  if (num(d.dressSlipper)) out.push(violLine(d, 'dressSlipper', 'Mang dép lê', num(d.dressSlipper), -(num(d.dressSlipper))));
-  if (num(d.dressNoCard)) out.push(violLine(d, 'dressNoCard', 'Không đeo thẻ HS', num(d.dressNoCard), -(num(d.dressNoCard))));
-  if (num(d.dressNoBadge)) out.push(violLine(d, 'dressNoBadge', 'Không đeo huy hiệu đoàn', num(d.dressNoBadge), -(num(d.dressNoBadge))));
-  if (num(d.dressHair)) out.push(violLine(d, 'dressHair', 'Nhuộm tóc', num(d.dressHair), -(num(d.dressHair))));
-  if (num(d.dressEarring)) out.push(violLine(d, 'dressEarring', 'Đeo bông tai (Nam)', num(d.dressEarring), -(num(d.dressEarring))));
-  if (num(d.dress)) out.push(violLine(d, 'dress', 'Mang dép lê, không đeo thẻ', num(d.dress), -(num(d.dress))));
-  if (d.skip) out.push(violLine(d, 'skip', 'Bỏ tiết', d.skip, -(d.skip * 5)));
-  if (num(d.dishonestLie)) out.push(violLine(d, 'dishonestLie', 'Không trung thực', num(d.dishonestLie), -(num(d.dishonestLie) * 5)));
-  if (num(d.dishonestSwear)) out.push(violLine(d, 'dishonestSwear', 'Nói tục, chửi thề', num(d.dishonestSwear), -(num(d.dishonestSwear) * 5)));
-  if (num(d.dishonest)) out.push(violLine(d, 'dishonest', 'Không trung thực, nói tục', num(d.dishonest), -(num(d.dishonest) * 5)));
-  if (num(d.parkingWrong)) out.push(violLine(d, 'parkingWrong', 'Để xe sai quy định', num(d.parkingWrong), -(num(d.parkingWrong) * 5)));
-  if (num(d.parkingRev)) out.push(violLine(d, 'parkingRev', 'Nẹt bô', num(d.parkingRev), -(num(d.parkingRev) * 5)));
-  if (num(d.parking)) out.push(violLine(d, 'parking', 'Để xe sai quy định, nẹt bô', num(d.parking), -(num(d.parking) * 5)));
-  if (d.phone) out.push(violLine(d, 'phone', 'Dùng điện thoại trong giờ học', d.phone, -(d.phone * 10)));
-  if (num(d.trafficHelmet)) out.push(violLine(d, 'trafficHelmet', 'Không đội mũ bảo hiểm', num(d.trafficHelmet), -(num(d.trafficHelmet) * 10)));
-  if (num(d.trafficMirror)) out.push(violLine(d, 'trafficMirror', 'Xe không có gương chiếu hậu', num(d.trafficMirror), -(num(d.trafficMirror) * 10)));
-  if (num(d.trafficThree)) out.push(violLine(d, 'trafficThree', 'Chở ba', num(d.trafficThree), -(num(d.trafficThree) * 10)));
-  if (num(d.traffic)) out.push(violLine(d, 'traffic', 'Vi phạm ATGT', num(d.traffic), -(num(d.traffic) * 10)));
-  if (num(d.fightHit)) out.push(violLine(d, 'fightHit', 'Đánh nhau', num(d.fightHit), -(num(d.fightHit) * 20)));
-  if (num(d.fightRude)) out.push(violLine(d, 'fightRude', 'Vô lễ với GV', num(d.fightRude), -(num(d.fightRude) * 20)));
-  if (num(d.fightExplosive)) out.push(violLine(d, 'fightExplosive', 'Tàng trữ, sử dụng chất gây nổ', num(d.fightExplosive), -(num(d.fightExplosive) * 20)));
-  if (num(d.fightDrug)) out.push(violLine(d, 'fightDrug', 'Sử dụng thuốc lá, chất gây nghiện', num(d.fightDrug), -(num(d.fightDrug) * 20)));
-  if (num(d.fight)) out.push(violLine(d, 'fight', 'Đánh nhau, vô lễ với GV', num(d.fight), -(num(d.fight) * 20)));
-  (d.extraMinus ?? []).filter(x => x.points > 0 || x.note.trim()).forEach(x => out.push(`${x.note.trim() || 'Trừ khác'}: -${Math.max(0, x.points || 0)}đ`));
-  if (d.names.trim()) out.push(`HS vi phạm: ${d.names.trim()}`);
+  if (!isNoAbsentLate(d) && num(d.lateLate)) out.push(violLine(d, 'lateLate', 'Đi muộn', num(d.lateLate), -(num(d.lateLate) * 2), 'lượt', fix));
+  if (num(d.lateOut)) out.push(violLine(d, 'lateOut', 'Tự ý ra ngoài trong sinh hoạt 15p', num(d.lateOut), -(num(d.lateOut) * 2), 'lượt', fix));
+  if (!isNoAbsentLate(d) && num(d.late)) out.push(violLine(d, 'late', 'Đi muộn, sinh hoạt 15p tự ý ra ngoài', num(d.late), -(num(d.late) * 2), 'lượt', fix));
+  if (d.noisy) out.push(violLine(d, 'noisy', 'Lớp ồn trong sinh hoạt 15p', d.noisy, -(d.noisy * 5), 'lượt', fix));
+  if (num(d.workPrivate)) out.push(violLine(d, 'workPrivate', 'Làm việc riêng', num(d.workPrivate), -(num(d.workPrivate) * 2), 'lượt', fix));
+  if (num(d.workNotSerious)) out.push(violLine(d, 'workNotSerious', 'Không nghiêm túc', num(d.workNotSerious), -(num(d.workNotSerious) * 2), 'lượt', fix));
+  if (num(d.workSleep)) out.push(violLine(d, 'workSleep', 'Ngủ gục', num(d.workSleep), -(num(d.workSleep) * 2), 'lượt', fix));
+  if (num(d.privateWork)) out.push(violLine(d, 'privateWork', 'Làm việc riêng, không nghiêm túc, ngủ gục', num(d.privateWork), -(num(d.privateWork) * 2), 'lượt', fix));
+  if (d.lateDuty) out.push(violLine(d, 'lateDuty', 'Trực nhật muộn', d.lateDuty, -(d.lateDuty * 2), 'lần', fix));
+  if (d.dirty) out.push(violLine(d, 'dirty', 'Lớp bẩn', d.dirty, -(d.dirty * 5), 'lượt', fix));
+  if (num(d.trashDesk)) out.push(violLine(d, 'trashDesk', 'Rác trong hộc bàn', num(d.trashDesk), -(num(d.trashDesk) * 2), 'lượt', fix));
+  if (num(d.lightsLeftOn)) out.push(violLine(d, 'lightsLeftOn', 'Không tắt điện ra về', num(d.lightsLeftOn), -(num(d.lightsLeftOn) * 5), 'lượt', fix));
+  if (num(d.binNotCleaned)) out.push(violLine(d, 'binNotCleaned', 'Không lặn thùng', num(d.binNotCleaned), -(num(d.binNotCleaned)), 'lượt', fix));
+  if (num(d.foodEat)) out.push(violLine(d, 'foodEat', 'Ăn/mang đồ ăn vào lớp', num(d.foodEat), -(num(d.foodEat) * 2), 'lượt', fix));
+  if (num(d.foodPhone)) out.push(violLine(d, 'foodPhone', 'Không bỏ điện thoại vào tủ', num(d.foodPhone), -(num(d.foodPhone) * 2), 'lượt', fix));
+  if (num(d.food)) out.push(violLine(d, 'food', 'Ăn/mang đồ ăn vào lớp', num(d.food), -(num(d.food) * 2), 'lượt', fix));
+  if (num(d.dressSlipper)) out.push(violLine(d, 'dressSlipper', 'Mang dép lê', num(d.dressSlipper), -(num(d.dressSlipper)), 'lượt', fix));
+  if (num(d.dressNoCard)) out.push(violLine(d, 'dressNoCard', 'Không đeo thẻ HS', num(d.dressNoCard), -(num(d.dressNoCard)), 'lượt', fix));
+  if (num(d.dressNoBadge)) out.push(violLine(d, 'dressNoBadge', 'Không đeo huy hiệu đoàn', num(d.dressNoBadge), -(num(d.dressNoBadge)), 'lượt', fix));
+  if (num(d.dressHair)) out.push(violLine(d, 'dressHair', 'Nhuộm tóc', num(d.dressHair), -(num(d.dressHair)), 'lượt', fix));
+  if (num(d.dressEarring)) out.push(violLine(d, 'dressEarring', 'Đeo bông tai (Nam)', num(d.dressEarring), -(num(d.dressEarring)), 'lượt', fix));
+  if (num(d.dress)) out.push(violLine(d, 'dress', 'Mang dép lê, không đeo thẻ', num(d.dress), -(num(d.dress)), 'lượt', fix));
+  if (d.skip) out.push(violLine(d, 'skip', 'Bỏ tiết', d.skip, -(d.skip * 5), 'lượt', fix));
+  if (num(d.dishonestLie)) out.push(violLine(d, 'dishonestLie', 'Không trung thực', num(d.dishonestLie), -(num(d.dishonestLie) * 5), 'lượt', fix));
+  if (num(d.dishonestSwear)) out.push(violLine(d, 'dishonestSwear', 'Nói tục, chửi thề', num(d.dishonestSwear), -(num(d.dishonestSwear) * 5), 'lượt', fix));
+  if (num(d.dishonest)) out.push(violLine(d, 'dishonest', 'Không trung thực, nói tục', num(d.dishonest), -(num(d.dishonest) * 5), 'lượt', fix));
+  if (num(d.parkingWrong)) out.push(violLine(d, 'parkingWrong', 'Để xe sai quy định', num(d.parkingWrong), -(num(d.parkingWrong) * 5), 'lượt', fix));
+  if (num(d.parkingRev)) out.push(violLine(d, 'parkingRev', 'Nẹt bô', num(d.parkingRev), -(num(d.parkingRev) * 5), 'lượt', fix));
+  if (num(d.parking)) out.push(violLine(d, 'parking', 'Để xe sai quy định, nẹt bô', num(d.parking), -(num(d.parking) * 5), 'lượt', fix));
+  if (d.phone) out.push(violLine(d, 'phone', 'Dùng điện thoại trong giờ học', d.phone, -(d.phone * 10), 'lượt', fix));
+  if (num(d.trafficHelmet)) out.push(violLine(d, 'trafficHelmet', 'Không đội mũ bảo hiểm', num(d.trafficHelmet), -(num(d.trafficHelmet) * 10), 'lượt', fix));
+  if (num(d.trafficMirror)) out.push(violLine(d, 'trafficMirror', 'Xe không có gương chiếu hậu', num(d.trafficMirror), -(num(d.trafficMirror) * 10), 'lượt', fix));
+  if (num(d.trafficThree)) out.push(violLine(d, 'trafficThree', 'Chở ba', num(d.trafficThree), -(num(d.trafficThree) * 10), 'lượt', fix));
+  if (num(d.traffic)) out.push(violLine(d, 'traffic', 'Vi phạm ATGT', num(d.traffic), -(num(d.traffic) * 10), 'lượt', fix));
+  if (num(d.fightHit)) out.push(violLine(d, 'fightHit', 'Đánh nhau', num(d.fightHit), -(num(d.fightHit) * 20), 'lượt', fix));
+  if (num(d.fightRude)) out.push(violLine(d, 'fightRude', 'Vô lễ với GV', num(d.fightRude), -(num(d.fightRude) * 20), 'lượt', fix));
+  if (num(d.fightExplosive)) out.push(violLine(d, 'fightExplosive', 'Tàng trữ, sử dụng chất gây nổ', num(d.fightExplosive), -(num(d.fightExplosive) * 20), 'lượt', fix));
+  if (num(d.fightDrug)) out.push(violLine(d, 'fightDrug', 'Sử dụng thuốc lá, chất gây nghiện', num(d.fightDrug), -(num(d.fightDrug) * 20), 'lượt', fix));
+  if (num(d.fight)) out.push(violLine(d, 'fight', 'Đánh nhau, vô lễ với GV', num(d.fight), -(num(d.fight) * 20), 'lượt', fix));
+  (d.extraMinus ?? []).filter(x => x.points > 0 || x.note.trim()).forEach(x => out.push(`${(fix ? fixNoteText(x.note) : x.note.trim()) || 'Trừ khác'}: -${Math.max(0, x.points || 0)}đ`));
+  if (d.names.trim()) out.push(`HS vi phạm: ${fix ? fixNameList(d.names) : d.names.trim()}`);
   return out.length ? out : ['—'];
 }
 export function downloadBlob(blob: Blob, filename: string) {

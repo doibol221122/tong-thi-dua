@@ -187,6 +187,7 @@ export default function App() {
   const [syncErr, setSyncErr] = useState('');
   const [conflict, setConflict] = useState(false);
   const [syncRetry, setSyncRetry] = useState(0);
+  const [saveErrDismissed, setSaveErrDismissed] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [useLocalOnly, setUseLocalOnly] = useState(false);
@@ -576,6 +577,8 @@ export default function App() {
       setSyncErr('Chưa xử lý được xung đột — thử lại sau.');
     }
   }
+
+  useEffect(() => { if (syncStatus !== 'error') setSaveErrDismissed(false); }, [syncStatus]);
 
   // Thông báo xanh (đã lưu, đã duyệt...) tự ẩn sau 5 giây cho gọn.
   useEffect(() => {
@@ -1124,7 +1127,7 @@ export default function App() {
     if (!week) return;
     const rows = state.scores.filter(s => s.weekId === week.id && s.status === 'approved')
       .sort((a, b) => calcScore(b.details).final - calcScore(a.details).final)
-      .map((s, i) => { const c = calcScore(s.details); return [String(i + 1), state.classes.find(cl => cl.id === s.classId)?.name ?? '', hocTapLines(s.details).join('; '), neNepLines(s.details).join('; '), `${c.final}đ-${c.cls}`, STATUS_LABEL[s.status]]; });
+      .map((s, i) => { const c = calcScore(s.details); return [String(i + 1), state.classes.find(cl => cl.id === s.classId)?.name ?? '', hocTapLines(s.details, true).join('; '), neNepLines(s.details, true).join('; '), `${c.final}đ-${c.cls}`, STATUS_LABEL[s.status]]; });
     downloadBlob(new Blob([toCsv([['TT', 'Lớp', 'Học tập', 'Nề nếp', 'Tổng điểm - Xếp loại', 'Trạng thái'], ...rows])], { type: 'text/csv;charset=utf-8' }), safeFilename(`XEP_HANG_${week.label}_${stamp()}.csv`));
     update(s => s, 'Xuất file CSV', week.label);
   }
@@ -1523,6 +1526,19 @@ export default function App() {
         </>)}
       </main>
       <AppFooter />
+      {syncStatus === 'error' && !conflict && !saveErrDismissed && !confirmDlg && (
+        <div className="confirm-overlay" style={{ zIndex: 80 }} role="alertdialog" aria-modal="true" aria-label="Chưa lưu được dữ liệu">
+          <div className="card confirm-box">
+            <h2>⚠️ Chưa lưu được dữ liệu</h2>
+            <p>{syncErr || 'Chưa đồng bộ được lên hệ thống.'}</p>
+            <p>Phiếu <b>chưa được gửi lên hệ thống</b>. Bạn kiểm tra mạng rồi bấm <b>Thử lưu lại</b>; nếu vẫn không được thì báo Ban thi đua ngay nhé, đừng tắt app.</p>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn grey" type="button" onClick={() => setSaveErrDismissed(true)}>Đã hiểu</button>
+              <button className="btn" type="button" onClick={() => { setSaveErrDismissed(true); setSyncErr(''); setSyncStatus('saving'); setSyncRetry(r => r + 1); }}>Thử lưu lại</button>
+            </div>
+          </div>
+        </div>
+      )}
       {confirmDlg && <ConfirmDialog dlg={confirmDlg} onClose={closeConfirm} />}
     </div>
   );
@@ -2130,8 +2146,8 @@ function ScoreForm(props: {
               <p><b>Tổng kết {week.label} — Lớp {state.classes.find(c => c.id === props.classId)?.name}</b></p>
               <p>(1) Tổng điểm cộng: {calc.plus}đ &nbsp; (2) Tổng điểm trừ: {calc.minus}đ</p>
               <p><b>3. Điểm thi đua của lớp [100 + (1) - (2)] = {calc.final}đ — Xếp loại: {calc.cls}</b></p>
-              <p><b>Về học tập:</b></p>{hocTapLines(d).map((x, i) => <p key={i}>- {x}</p>)}
-              <p><b>Về nề nếp:</b></p>{neNepLines(d).map((x, i) => <p key={i}>- {x}</p>)}
+              <p><b>Về học tập:</b></p>{hocTapLines(d, true).map((x, i) => <p key={i}>- {x}</p>)}
+              <p><b>Về nề nếp:</b></p>{neNepLines(d, true).map((x, i) => <p key={i}>- {x}</p>)}
               {dailyLines(d).length > 0 && <><p><b>Theo dõi từng ngày:</b></p>{dailyLines(d).map((x, i) => <p key={i}>- {x}</p>)}</>}
               <p>BAN THI ĐUA — {state.settings.signer}</p>
             </div>

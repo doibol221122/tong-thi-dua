@@ -1,7 +1,7 @@
 // Xuất .docx đúng mẫu TỔNG HỢP THI ĐUA TUẦN 04 (THPT Hùng Vương-Quảng Phú)
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle } from 'docx';
 import type { AppState, Score, Week } from './lib';
-import { autoGeneralComment, calcScore, classAvg, classCoverage, clsOf, compareAvg, hocTapLines, neNepLines } from './lib';
+import { autoGeneralComment, calcScore, classAvg, classCoverage, clsOf, compareAvg, fixPersonName, fixSentence, hocTapLines, neNepLines } from './lib';
 
 const FONT = 'Times New Roman';
 type Align = (typeof AlignmentType)[keyof typeof AlignmentType];
@@ -77,7 +77,7 @@ function signRows(s: AppState) {
       p(s.settings.signerTitle, { bold: true, align: AlignmentType.CENTER }),
       new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }),
       new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }),
-      p(s.settings.signer, { bold: true, align: AlignmentType.CENTER }),
+      p(fixPersonName(s.settings.signer), { bold: true, align: AlignmentType.CENTER }),
     ]}),
   ]})] });
 }
@@ -93,8 +93,8 @@ export async function exportWeekDocx(s: AppState, week: Week, approvedOnly: bool
       return new TableRow({ children: [
         cell(String(i + 1), { align: AlignmentType.CENTER, w: WEEK_COLS[0] }),
         cell(clsOf(sc.classId), { bold: true, w: WEEK_COLS[1] }),
-        cellLines(hocTapLines(sc.details), WEEK_COLS[2]),
-        cellLines(neNepLines(sc.details), WEEK_COLS[3]),
+        cellLines(hocTapLines(sc.details, true), WEEK_COLS[2]),
+        cellLines(neNepLines(sc.details, true), WEEK_COLS[3]),
         cell(`${c.final}đ-${c.cls}`, { bold: true, align: AlignmentType.CENTER, w: WEEK_COLS[4] }),
         cell(sc.status === 'approved' ? 'Đã duyệt' : sc.status === 'submitted' ? 'Đã gửi' : sc.status === 'returned' ? 'Bị trả lại' : 'Nháp', { w: WEEK_COLS[5] }),
       ]});
@@ -110,8 +110,8 @@ export async function exportWeekDocx(s: AppState, week: Week, approvedOnly: bool
       ...headerRows(s, `TỔNG HỢP THI ĐUA ${week.label.toUpperCase()}`, '1. Tổng kết tuần', week.dateRange),
       new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: WEEK_COLS, rows: tableRows }),
       p('2. Nhận xét chung', { bold: true, size: 14 }),
-      p(`- Ưu điểm: ${pros}`),
-      p(`- Nhược điểm: ${cons}`),
+      p(`- Ưu điểm: ${fixSentence(pros, true)}`),
+      p(`- Nhược điểm: ${fixSentence(cons, true)}`),
       new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }),
       signRows(s),
     ] }],
@@ -139,8 +139,8 @@ export async function exportWeekDocxNoRank(s: AppState, week: Week): Promise<Blo
       return new TableRow({ children: [
         cell(String(i + 1), { align: AlignmentType.CENTER, w: WEEK_COLS[0] }),
         cell(c.name, { bold: true, w: WEEK_COLS[1] }),
-        cellLines(hocTapLines(sc.details), WEEK_COLS[2]),
-        cellLines(neNepLines(sc.details), WEEK_COLS[3]),
+        cellLines(hocTapLines(sc.details, true), WEEK_COLS[2]),
+        cellLines(neNepLines(sc.details, true), WEEK_COLS[3]),
         cell(`${cc.final}đ-${cc.cls}`, { bold: true, align: AlignmentType.CENTER, w: WEEK_COLS[4] }),
         cell(statusLabel(sc.status), { w: WEEK_COLS[5] }),
       ]});
@@ -155,8 +155,8 @@ export async function exportWeekDocxNoRank(s: AppState, week: Week): Promise<Blo
       ...headerRows(s, `TỔNG HỢP THI ĐUA ${week.label.toUpperCase()} (KHÔNG XẾP HẠNG)`, '1. Tổng kết tuần', week.dateRange),
       new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: WEEK_COLS, rows: tableRows }),
       p('2. Nhận xét chung', { bold: true, size: 14 }),
-      p(`- Ưu điểm: ${pros}`),
-      p(`- Nhược điểm: ${cons}`),
+      p(`- Ưu điểm: ${fixSentence(pros, true)}`),
+      p(`- Nhược điểm: ${fixSentence(cons, true)}`),
       new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }),
       signRows(s),
     ] }],
@@ -203,8 +203,8 @@ export async function exportMonthDocx(s: AppState, weeks: Week[], monthName: str
       ...headerRows(s, `TỔNG HỢP THI ĐUA ${monthName.toUpperCase()}`, '1. Tổng kết tháng', weeks.map(w => w.label).join(', ')),
       new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: monthCols, rows: tableRows }),
       p('2. Nhận xét chung', { bold: true, size: 14 }),
-      p(`- Ưu điểm: ${pros}`),
-      p(`- Nhược điểm: ${cons}`),
+      p(`- Ưu điểm: ${fixSentence(pros, true)}`),
+      p(`- Nhược điểm: ${fixSentence(cons, true)}`),
       new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }),
       signRows(s),
     ] }],
@@ -220,16 +220,16 @@ export async function exportClassDocx(s: AppState, sc: Score): Promise<Blob> {
     sections: [{ children: [
       ...headerRows(s, `TỔNG HỢP THI ĐUA ${(week ?? { label: 'Tuần' }).label.toUpperCase()}`, '1. Tổng kết tuần', week?.dateRange),
       p(`Tổng kết tuần — Lớp ${clsName}`, { bold: true, size: 14, align: AlignmentType.CENTER }),
-      p(`Trạng thái: ${statusLabel}${sc.status === 'returned' && sc.returnReason ? ` — Lý do trả lại: ${sc.returnReason}` : ''}`),
+      p(`Trạng thái: ${statusLabel}${sc.status === 'returned' && sc.returnReason ? ` — Lý do trả lại: ${fixSentence(sc.returnReason)}` : ''}`),
       p(`1. Tổng điểm cộng: ${c.plus}đ`, {}),
       p(`2. Tổng điểm trừ: ${c.minus}đ`, {}),
       p(`3. Điểm thi đua của lớp [Lấy 100 + (1) - (2)] = ${c.final}đ — Xếp loại: ${c.cls}`, { bold: true }),
       p('Về học tập:', { bold: true }),
-      ...hocTapLines(sc.details).map(x => p('- ' + x)),
+      ...hocTapLines(sc.details, true).map(x => p('- ' + x)),
       p('Về nề nếp:', { bold: true }),
-      ...neNepLines(sc.details).map(x => p('- ' + x)),
-      ...(sc.details.opinionClass ? [p(`Ý kiến của lớp: ${sc.details.opinionClass}`)] : []),
-      ...(sc.details.opinionCodo ? [p(`Ý kiến của cờ đỏ: ${sc.details.opinionCodo}`)] : []),
+      ...neNepLines(sc.details, true).map(x => p('- ' + x)),
+      ...(sc.details.opinionClass ? [p(`Ý kiến của lớp: ${fixSentence(sc.details.opinionClass, true)}`)] : []),
+      ...(sc.details.opinionCodo ? [p(`Ý kiến của cờ đỏ: ${fixSentence(sc.details.opinionCodo, true)}`)] : []),
       new Paragraph({ children: [new TextRun({ text: '', font: FONT })] }),
       signRows(s),
     ] }],
