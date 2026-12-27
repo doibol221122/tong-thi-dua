@@ -1200,6 +1200,19 @@ export default function App() {
       setMsg(`Đã tải danh sách học sinh vi phạm theo lớp (${range}).`);
     } catch { setErrs(['Không xuất được danh sách học sinh vi phạm. Thử lại sau.']); }
   }
+  async function doExportViolationsXlsx() {
+    const weeks = state.weeks.filter(w => violWeeks.includes(w.id));
+    if (!weeks.length) return;
+    try {
+      const { exportViolationsXlsx } = await import('./xlsxExport');
+      const blob = await exportViolationsXlsx(state, weeks);
+      const range = weeks.length === 1 ? weeks[0].label : `${weeks[0].label}-${weeks[weeks.length - 1].label}`;
+      downloadBlob(blob, safeFilename(`DANH_SACH_HS_VI_PHAM_${range}_${stamp()}.xlsx`));
+      update(s => s, 'Xuất danh sách HS vi phạm (Excel)', range);
+      setViolPickerOpen(false);
+      setMsg(`Đã tải file Excel danh sách học sinh vi phạm, mỗi lớp một sheet (${range}).`);
+    } catch { setErrs(['Không xuất được file Excel. Thử lại sau.']); }
+  }
   function exportCsv() {
     if (!week) return;
     const rows = state.scores.filter(s => s.weekId === week.id && s.status === 'approved')
@@ -1635,10 +1648,11 @@ export default function App() {
                 </label>
               ))}
             </div>
-            <p style={{ color: 'var(--muted)', fontSize: 13.5 }}>Đã chọn {violWeeks.length}/{state.weeks.length} tuần. File gồm đủ các lớp, mỗi lớp một bảng học sinh vi phạm kèm chi tiết từng tuần.</p>
+            <p style={{ color: 'var(--muted)', fontSize: 13.5 }}>Đã chọn {violWeeks.length}/{state.weeks.length} tuần. File Word gồm đủ các lớp, mỗi lớp một bảng; file Excel mỗi lớp một sheet riêng kèm sheet Tổng hợp.</p>
             <div className="row" style={{ marginTop: 12 }}>
               <button className="btn grey" type="button" onClick={() => setViolPickerOpen(false)}>Hủy</button>
               <button className="btn" type="button" disabled={!violWeeks.length} onClick={() => void doExportViolations()}>Tải file Word</button>
+              <button className="btn green" type="button" disabled={!violWeeks.length} onClick={() => void doExportViolationsXlsx()}>Tải file Excel (mỗi lớp 1 sheet)</button>
             </div>
           </div>
         </div>
