@@ -145,20 +145,9 @@ function tetSeason(now = new Date()): { year: number; canChi: string } | null {
   const chi = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'][(year - 2024 + 4 + 48) % 12];
   return { year, canChi: `${can} ${chi}` };
 }
-function TetFlower({ color, size = 22, style }: { color: string; size?: number; style?: React.CSSProperties }) {
-  const petals = [0, 72, 144, 216, 288].map(a => {
-    const r = (a * Math.PI) / 180;
-    return <ellipse key={a} cx={50 + 26 * Math.cos(r)} cy={50 + 26 * Math.sin(r)} rx="20" ry="15" fill={color} transform={`rotate(${a} ${50 + 26 * Math.cos(r)} ${50 + 26 * Math.sin(r)})`} />;
-  });
-  return (
-    <svg className="tet-flower" width={size} height={size} viewBox="0 0 100 100" style={style} aria-hidden="true">
-      {petals}<circle cx="50" cy="50" r="11" fill="#f59e0b" />
-    </svg>
-  );
-}
 function TetLantern({ style, delay = '0s' }: { style?: React.CSSProperties; delay?: string }) {
   return (
-    <svg className="tet-lantern" width="30" height="52" viewBox="0 0 60 104" style={{ ...style, animationDelay: delay }} aria-hidden="true">
+    <svg className="tet-lantern" width="42" height="73" viewBox="0 0 60 104" style={{ ...style, animationDelay: delay }} aria-hidden="true">
       <line x1="30" y1="0" x2="30" y2="14" stroke="#fbbf24" strokeWidth="3" />
       <rect x="20" y="14" width="20" height="6" rx="2" fill="#f59e0b" />
       <ellipse cx="30" cy="44" rx="24" ry="25" fill="#dc2626" />
@@ -172,18 +161,57 @@ function TetLantern({ style, delay = '0s' }: { style?: React.CSSProperties; dela
     </svg>
   );
 }
+function TetBranch({ flip = false, style }: { flip?: boolean; style?: React.CSSProperties }) {
+  // Cành mai/đào góc dải Tết: thân cong + hoa mai vàng, hoa đào hồng, nụ.
+  const flowers: [number, number, string, number][] = [
+    [18, 30, '#fbbf24', 15], [44, 16, '#f9a8d4', 12], [70, 26, '#fbbf24', 13],
+    [96, 12, '#f9a8d4', 11], [34, 44, '#f9a8d4', 10], [82, 42, '#fbbf24', 10],
+  ];
+  return (
+    <svg className="tet-branch" width="118" height="62" viewBox="0 0 118 62" style={{ ...style, transform: flip ? 'scaleX(-1)' : undefined }} aria-hidden="true">
+      <path d="M2 58 Q 40 30 78 22 T 116 6" fill="none" stroke="#78350f" strokeWidth="4" strokeLinecap="round" />
+      <path d="M34 40 Q 52 44 70 40" fill="none" stroke="#78350f" strokeWidth="3" strokeLinecap="round" />
+      {flowers.map(([cx, cy, color, r], i) => (
+        <g key={i}>
+          {[0, 72, 144, 216, 288].map(a => {
+            const rad = (a * Math.PI) / 180;
+            return <ellipse key={a} cx={cx + r * 0.52 * Math.cos(rad)} cy={cy + r * 0.52 * Math.sin(rad)} rx={r * 0.42} ry={r * 0.32} fill={color} transform={`rotate(${a} ${cx + r * 0.52 * Math.cos(rad)} ${cy + r * 0.52 * Math.sin(rad)})`} />;
+          })}
+          <circle cx={cx} cy={cy} r={r * 0.24} fill="#b45309" />
+        </g>
+      ))}
+      <circle cx="56" cy="34" r="4" fill="#fda4af" /><circle cx="104" cy="20" r="4" fill="#fcd34d" />
+    </svg>
+  );
+}
+const TET_DATES: Record<number, string> = { 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13', 2030: '2030-02-03' };
 function TetStrip() {
   const tet = tetSeason();
   if (!tet) return null;
+  const tetDay = TET_DATES[tet.year] ? new Date(TET_DATES[tet.year] + 'T00:00:00') : null;
+  const daysLeft = tetDay ? Math.ceil((tetDay.getTime() - Date.now()) / 86400000) : null;
+  const petals = Array.from({ length: 16 }, (_, i) => ({
+    left: `${(i * 61) % 100}%`,
+    delay: `${(i % 8) * 0.9}s`,
+    duration: `${5.5 + (i % 5)}s`,
+    size: 7 + (i % 3) * 3,
+    color: i % 2 ? '#f9a8d4' : '#fcd34d',
+  }));
   return (
     <div className="tet-strip" aria-hidden="true">
-      <TetLantern style={{ left: 6 }} />
-      <TetFlower color="#fbbf24" size={26} style={{ left: 44, top: 8 }} />
-      <TetFlower color="#f9a8d4" size={20} style={{ left: 74, bottom: 6 }} />
-      <span className="tet-greet">🌸 Chúc mừng năm mới {tet.year} — Tết {tet.canChi} · An khang, thịnh vượng 🌼</span>
-      <TetFlower color="#f9a8d4" size={20} style={{ right: 74, top: 6 }} />
-      <TetFlower color="#fbbf24" size={26} style={{ right: 44, bottom: 8 }} />
-      <TetLantern style={{ right: 6 }} delay="0.7s" />
+      {petals.map((pt, i) => (
+        <span key={i} className="tet-petal" style={{ left: pt.left, width: pt.size, height: pt.size, background: pt.color, animationDelay: pt.delay, animationDuration: pt.duration }} />
+      ))}
+      <TetLantern style={{ left: 8 }} />
+      <TetLantern style={{ left: 52 }} delay="0.5s" />
+      <TetBranch style={{ left: 96, top: 2 }} />
+      <div className="tet-greet-wrap">
+        <span className="tet-greet">🌸 Chúc mừng năm mới {tet.year} — Tết {tet.canChi} 🌼</span>
+        <span className="tet-sub">An khang · Thịnh vượng · Vạn sự như ý{daysLeft !== null && daysLeft > 0 ? ` — còn ${daysLeft} ngày nữa tới Tết` : daysLeft === 0 ? ' — hôm nay mùng 1 Tết' : ''}</span>
+      </div>
+      <TetBranch flip style={{ right: 96, top: 2 }} />
+      <TetLantern style={{ right: 52 }} delay="0.9s" />
+      <TetLantern style={{ right: 8 }} delay="0.3s" />
     </div>
   );
 }
@@ -1390,7 +1418,7 @@ export default function App() {
     // --- Chế độ cũ (chưa cấu hình Supabase): chọn vai trò, dữ liệu trên máy này ---
     return (
       <div><header className="top"><div className="top-inner"><div className="brand"><img src={LOGO_SRC} width={56} height={56} alt="Logo Đoàn trường THPT Hùng Vương" className="logo" /><div className="brand-text"><p className="school">ĐOÀN TRƯỜNG THPT HÙNG VƯƠNG - QUẢNG PHÚ</p><h1>HỆ THỐNG THI ĐUA CỜ ĐỎ</h1><Clock /></div></div></div></header>
-      <main className="wrap"><div className="card"><h2>Chọn vai trò để vào hệ thống</h2><p>Ban thi đua quản lý toàn bộ. Cờ đỏ chỉ nhập lớp được phân công. Chỉ xem không được nhập hay sửa.</p>
+      <main className="wrap"><TetStrip /><div className="card"><h2>Chọn vai trò để vào hệ thống</h2><p>Ban thi đua quản lý toàn bộ. Cờ đỏ chỉ nhập lớp được phân công. Chỉ xem không được nhập hay sửa.</p>
       <p><b>CHƯA CẤU HÌNH SUPABASE — dữ liệu chỉ lưu trên máy này, không đồng bộ.</b> Dữ liệu và vai trò chỉ lưu trên trình duyệt này; muốn đăng nhập dùng chung cho mọi máy, cấu hình Supabase theo hướng dẫn trong README.</p>
       <div className="rolecard">
         <button type="button" onClick={() => askConfirm({

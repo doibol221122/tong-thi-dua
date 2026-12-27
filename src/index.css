@@ -293,11 +293,17 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(153,27,27,.35);ou
 .btn.zalo{background:#0068ff;color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,104,255,.35)}
 
 
-/* Không khí Tết: dải chúc mừng đỏ-vàng, hoa mai/đào + đèn lồng SVG gốc */
-.tet-strip{position:relative;overflow:hidden;background:linear-gradient(90deg,#991b1b,#b91c1c 45%,#991b1b);border:1px solid #f59e0b;border-radius:14px;padding:12px 92px;margin:0 0 12px;text-align:center;box-shadow:var(--shadow-md)}
-.tet-greet{color:#fde68a;font-weight:700;font-size:15px;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.tet-flower,.tet-lantern{position:absolute;pointer-events:none}
-.tet-lantern{top:0;transform-origin:50% 0;animation:tet-sway 3.2s ease-in-out infinite alternate}
-@keyframes tet-sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
-@media(max-width:640px){.tet-strip{padding:10px 54px}.tet-greet{font-size:13.5px}.tet-flower{display:none}}
-@media(prefers-reduced-motion:reduce){.tet-lantern{animation:none}}
+/* Không khí Tết: dải chúc mừng đỏ-vàng nổi bật, cành mai/đào, đèn lồng
+   lớn đung đưa, cánh hoa rơi nhẹ — mở app là thấy Tết */
+.tet-strip{position:relative;overflow:hidden;background:radial-gradient(circle at 15% 20%,rgba(251,191,36,.35),transparent 42%),radial-gradient(circle at 85% 15%,rgba(249,168,212,.30),transparent 42%),linear-gradient(90deg,#7f1d1d,#b91c1c 45%,#991b1b 70%,#7f1d1d);border:2px solid #f59e0b;border-radius:16px;padding:20px 210px;margin:0 0 14px;text-align:center;box-shadow:0 6px 22px rgba(153,27,27,.35),inset 0 0 0 2px rgba(253,230,138,.35)}
+.tet-greet-wrap{display:flex;flex-direction:column;gap:3px;position:relative;z-index:2}
+.tet-greet{color:#fde68a;font-weight:800;font-size:clamp(17px,3.4vw,24px);letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.45)}
+.tet-sub{color:#fecaca;font-weight:600;font-size:clamp(12.5px,2.4vw,15px);text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.tet-flower,.tet-lantern,.tet-branch{position:absolute;pointer-events:none;z-index:1}
+.tet-lantern{top:0;transform-origin:50% 0;animation:tet-sway 3.2s ease-in-out infinite alternate;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.tet-petal{position:absolute;top:-14px;border-radius:80% 0 80% 0;opacity:.85;pointer-events:none;z-index:1;animation-name:tet-fall;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes tet-sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes tet-fall{0%{transform:translateY(0) rotate(0deg)}100%{transform:translateY(130px) rotate(320deg)}}
+@media(max-width:900px){.tet-strip{padding:16px 104px}.tet-branch{display:none}}
+@media(max-width:640px){.tet-strip{padding:14px 56px}.tet-lantern{width:30px;height:52px}.tet-lantern:nth-of-type(2){display:none}}
+@media(prefers-reduced-motion:reduce){.tet-lantern,.tet-petal{animation:none}}
