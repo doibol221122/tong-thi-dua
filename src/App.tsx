@@ -131,6 +131,63 @@ function ConfirmDialog({ dlg, onClose }: { dlg: ConfirmOpts; onClose: () => void
   );
 }
 
+
+// ===== Không khí Tết =====
+// Tự hiện từ 15/12 đến 20/2 hằng năm (quanh Tết Nguyên Đán), ngoài mùa tự
+// tắt để giao diện không lỗi thời. Hoa mai/đào/đèn lồng vẽ SVG gốc, nhẹ,
+// không che nút bấm (pointer-events: none).
+function tetSeason(now = new Date()): { year: number; canChi: string } | null {
+  const m = now.getMonth() + 1, d = now.getDate();
+  const inSeason = (m === 12 && d >= 15) || m === 1 || (m === 2 && d <= 20);
+  if (!inSeason) return null;
+  const year = m === 12 ? now.getFullYear() + 1 : now.getFullYear();
+  const can = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'][(year - 2024 + 40) % 10];
+  const chi = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'][(year - 2024 + 4 + 48) % 12];
+  return { year, canChi: `${can} ${chi}` };
+}
+function TetFlower({ color, size = 22, style }: { color: string; size?: number; style?: React.CSSProperties }) {
+  const petals = [0, 72, 144, 216, 288].map(a => {
+    const r = (a * Math.PI) / 180;
+    return <ellipse key={a} cx={50 + 26 * Math.cos(r)} cy={50 + 26 * Math.sin(r)} rx="20" ry="15" fill={color} transform={`rotate(${a} ${50 + 26 * Math.cos(r)} ${50 + 26 * Math.sin(r)})`} />;
+  });
+  return (
+    <svg className="tet-flower" width={size} height={size} viewBox="0 0 100 100" style={style} aria-hidden="true">
+      {petals}<circle cx="50" cy="50" r="11" fill="#f59e0b" />
+    </svg>
+  );
+}
+function TetLantern({ style, delay = '0s' }: { style?: React.CSSProperties; delay?: string }) {
+  return (
+    <svg className="tet-lantern" width="30" height="52" viewBox="0 0 60 104" style={{ ...style, animationDelay: delay }} aria-hidden="true">
+      <line x1="30" y1="0" x2="30" y2="14" stroke="#fbbf24" strokeWidth="3" />
+      <rect x="20" y="14" width="20" height="6" rx="2" fill="#f59e0b" />
+      <ellipse cx="30" cy="44" rx="24" ry="25" fill="#dc2626" />
+      <ellipse cx="30" cy="44" rx="15" ry="25" fill="none" stroke="#fbbf24" strokeWidth="2" />
+      <ellipse cx="30" cy="44" rx="6" ry="25" fill="none" stroke="#fbbf24" strokeWidth="2" />
+      <text x="30" y="52" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fde68a">Phúc</text>
+      <rect x="20" y="68" width="20" height="6" rx="2" fill="#f59e0b" />
+      <line x1="24" y1="74" x2="24" y2="96" stroke="#fbbf24" strokeWidth="2.5" />
+      <line x1="30" y1="74" x2="30" y2="100" stroke="#fbbf24" strokeWidth="2.5" />
+      <line x1="36" y1="74" x2="36" y2="96" stroke="#fbbf24" strokeWidth="2.5" />
+    </svg>
+  );
+}
+function TetStrip() {
+  const tet = tetSeason();
+  if (!tet) return null;
+  return (
+    <div className="tet-strip" aria-hidden="true">
+      <TetLantern style={{ left: 6 }} />
+      <TetFlower color="#fbbf24" size={26} style={{ left: 44, top: 8 }} />
+      <TetFlower color="#f9a8d4" size={20} style={{ left: 74, bottom: 6 }} />
+      <span className="tet-greet">🌸 Chúc mừng năm mới {tet.year} — Tết {tet.canChi} · An khang, thịnh vượng 🌼</span>
+      <TetFlower color="#f9a8d4" size={20} style={{ right: 74, top: 6 }} />
+      <TetFlower color="#fbbf24" size={26} style={{ right: 44, bottom: 8 }} />
+      <TetLantern style={{ right: 6 }} delay="0.7s" />
+    </div>
+  );
+}
+
 // Một mục trong phiếu nhập điểm: tiêu đề gọn kèm tổng điểm của mục,
 // bấm để thu gọn / mở ra.
 function Section({ title, sum, children }: { title: string; sum: string; children: React.ReactNode }) {
@@ -1294,7 +1351,7 @@ export default function App() {
       }
       return (
         <div><header className="top"><div className="top-inner"><div className="brand"><img src={LOGO_SRC} width={56} height={56} alt="Logo Đoàn trường THPT Hùng Vương" className="logo" /><div className="brand-text"><p className="school">ĐOÀN TRƯỜNG THPT HÙNG VƯƠNG - QUẢNG PHÚ</p><h1>HỆ THỐNG THI ĐUA CỜ ĐỎ</h1><Clock /></div></div></div></header>
-        <main className="wrap"><AuthScreen initialMode={recoveryMode ? 'reset' : undefined} onRecoveryDone={() => setRecoveryMode(false)} onNotice={setMsg} />{profileErr && <div className="err">{profileErr}</div>}{authErr && <div className="err">{authErr}</div>}{msg && <div className="ok">{msg}</div>}</main><AppFooter /></div>
+        <main className="wrap"><TetStrip /><AuthScreen initialMode={recoveryMode ? 'reset' : undefined} onRecoveryDone={() => setRecoveryMode(false)} onNotice={setMsg} />{profileErr && <div className="err">{profileErr}</div>}{authErr && <div className="err">{authErr}</div>}{msg && <div className="ok">{msg}</div>}</main><AppFooter /></div>
       );
     }
     // --- Chế độ cũ (chưa cấu hình Supabase): chọn vai trò, dữ liệu trên máy này ---
@@ -1320,7 +1377,7 @@ export default function App() {
   if (recoveryMode && isSupabaseConfigured) {
     return (
       <div><header className="top"><div className="top-inner"><div className="brand"><img src={LOGO_SRC} width={56} height={56} alt="Logo Đoàn trường THPT Hùng Vương" className="logo" /><div className="brand-text"><p className="school">ĐOÀN TRƯỜNG THPT HÙNG VƯƠNG - QUẢNG PHÚ</p><h1>HỆ THỐNG THI ĐUA CỜ ĐỎ</h1><Clock /></div></div></div></header>
-      <main className="wrap"><AuthScreen initialMode="reset" onRecoveryDone={() => setRecoveryMode(false)} onNotice={setMsg} />{msg && <div className="ok">{msg}</div>}</main><AppFooter /></div>
+      <main className="wrap"><TetStrip /><AuthScreen initialMode="reset" onRecoveryDone={() => setRecoveryMode(false)} onNotice={setMsg} />{msg && <div className="ok">{msg}</div>}</main><AppFooter /></div>
     );
   }
 
@@ -1381,6 +1438,7 @@ export default function App() {
       </div></header>
       </div>
       <main className="wrap">
+        <TetStrip />
         <div className="tabs">{tabs.map(([k, l]) => <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => switchTab(k)}>{l}</button>)}</div>
         {msg && <div className="ok">{msg}</div>}
         {errs.length > 0 && <div className="err">{errs.map((e, i) => <div key={i}>• {e}</div>)}</div>}

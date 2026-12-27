@@ -292,3 +292,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(153,27,27,.35);ou
 
 .btn.zalo{background:#0068ff;color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,104,255,.35)}
 
+
+/* Không khí Tết: dải chúc mừng đỏ-vàng, hoa mai/đào + đèn lồng SVG gốc */
+.tet-strip{position:relative;overflow:hidden;background:linear-gradient(90deg,#991b1b,#b91c1c 45%,#991b1b);border:1px solid #f59e0b;border-radius:14px;padding:12px 92px;margin:0 0 12px;text-align:center;box-shadow:var(--shadow-md)}
+.tet-greet{color:#fde68a;font-weight:700;font-size:15px;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.tet-flower,.tet-lantern{position:absolute;pointer-events:none}
+.tet-lantern{top:0;transform-origin:50% 0;animation:tet-sway 3.2s ease-in-out infinite alternate}
+@keyframes tet-sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@media(max-width:640px){.tet-strip{padding:10px 54px}.tet-greet{font-size:13.5px}.tet-flower{display:none}}
+@media(prefers-reduced-motion:reduce){.tet-lantern{animation:none}}
