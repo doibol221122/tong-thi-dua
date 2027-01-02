@@ -326,3 +326,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(153,27,27,.35);ou
 .tet-music-auto{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:8px}
 .tet-music-note{margin:0;font-size:12.5px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.tet-music-fab.playing{animation:none}}
+
+.tet-music-frame{width:min(320px,calc(100vw - 24px));aspect-ratio:16/9;border:2px solid #f59e0b;border-radius:14px;background:#000}
+.tet-music-frame.hidden{position:fixed;right:12px;bottom:calc(var(--footer-h) + 64px);width:1px;height:1px;opacity:0;pointer-events:none;border:none}
+.tet-music-list{max-height:30vh;overflow:auto}
