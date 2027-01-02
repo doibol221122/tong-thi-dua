@@ -7,14 +7,14 @@ import { useState } from 'react';
 interface TetVideo { id: string; name: string; mood: string }
 
 const VIDEOS: TetVideo[] = [
-  { id: 'LFK-Vw6z6Qg', name: 'Rumba Guitar Cafe Sáng Đón Xuân', mood: 'Guitar không lời, nhẹ nhàng buổi sáng' },
-  { id: 'qK3BDRNm0CQ', name: 'Nhạc Tết Piano Không Lời — Trí Nhật Piano', mood: 'Piano giai điệu xuân quen thuộc' },
-  { id: '26Whi58GniM', name: 'Liên Khúc Jazz Đón Tết — Nhạc Xuân Việt', mood: 'Jazz xuân ấm áp, tinh tế' },
-  { id: 'PiCLdtNGLUA', name: 'Cafe Đón Tết — Nhạc Xuân Xưa Không Lời', mood: 'Nhạc xuân xưa, dịu dàng' },
-  { id: 'iKNN4Y4LLw4', name: 'Tết Về Đầu Ngõ — Nhạc Tết Chill', mood: 'Êm dịu, chill chọn lọc' },
-  { id: 'NfpyKbwCeHY', name: 'Xuân Qua Bến Phà — Bolero Miền Tây', mood: 'Bolero guitar + đàn tranh, 48 phút' },
-  { id: 'Bxd79g73hHQ', name: 'Một Mùa Xuân Nữa Lại Về — Alice Piano', mood: 'Piano cover nhạc xuân, hợp học/làm việc' },
-  { id: 'VmBXdr59ZXg', name: 'Ngày Xuân Quê Tôi — Nhạc Tết Hiện Đại', mood: 'Rộn ràng mà ấm áp' },
+  { id: 'Wv-CCj7Mqdg', name: 'Nhạc Tết Disco Remix 2027 — Sôi Động Khắp Phố', mood: 'Con Bướm Xuân, Điệp Khúc Mùa Xuân, Tết Là Tết…' },
+  { id: '90KAxV6ko-g', name: 'Liên Khúc Xuân Cha Cha Cha 2027', mood: 'Xuân Yêu Thương, Con Bướm Xuân, Ca Khúc Mừng Xuân' },
+  { id: 'TyBKt5vSr_0', name: 'Liên Khúc Xuân 2027 Nhiều Ca Sĩ — Đoản Xuân Ca', mood: 'Tố My, Mai Thiên Vân, Minh Tuyết, Quang Lê…' },
+  { id: 'unzw1iGzFyg', name: 'Nhạc Tết Quê Mình 2027 — Remix Rộn Ràng', mood: '14 bài remix, nghe là muốn về nhà đón Tết' },
+  { id: 'XqICMlGODx8', name: 'Liên Khúc Nhạc Xuân 2027 EDM', mood: '14 bài EDM sôi động, 48 phút' },
+  { id: 'h2XwhTShA1Q', name: 'Liên Khúc Nhạc Xuân Disco 2027 — Euro Disco 80s', mood: '8 ca khúc disco chào xuân Đinh Mùi' },
+  { id: 'zTUZwc5zUiM', name: 'Liên Khúc Nhạc Xuân 2027 — Tết Vùng Miền Việt Nam', mood: '11 ca khúc xuân khắp ba miền' },
+  { id: 'tqLsTlYRPGE', name: 'Nhạc Tết 2027 Remix — Chào Năm Mới Phát Tài', mood: '10 bài remix rộn ràng, bass căng' },
 ];
 
 function inTetSeason(now = new Date()): boolean {
@@ -52,7 +52,7 @@ export default function TetMusic() {
       {open && (
         <div className="tet-music-panel" role="dialog" aria-label="Danh sách phát nhạc Tết YouTube">
           <div className="tet-music-head">
-            <b>🎵 Nhạc Tết YouTube</b>
+            <b>🎵 Nhạc Tết sôi động</b>
             <button type="button" className="tet-music-x" aria-label="Đóng danh sách phát" onClick={() => setOpen(false)}>✕</button>
           </div>
           <ul className="tet-music-list">
@@ -72,7 +72,7 @@ export default function TetMusic() {
             </div>
           )}
           <p className="tet-music-note">
-            {current ? <>Đang phát: <b>{current.name}</b>. Đóng bảng này nhạc vẫn phát nền.</> : 'Bấm một bài để nghe nhạc nền Tết.'}
+            {current ? <>Đang phát: <b>{current.name}</b>. Đóng bảng này nhạc vẫn phát nền.</> : 'Bấm một bài để nghe nhạc Tết sôi động về xuân.'}
             {' '}Nguồn: YouTube (có thể có quảng cáo của YouTube).
           </p>
         </div>
