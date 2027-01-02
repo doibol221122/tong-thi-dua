@@ -8,7 +8,7 @@ const WISHES: string[] = [
   'Năm mới sức khỏe dồi dào, công việc hanh thông, gia đình hạnh phúc!',
   'Xuân sang lộc đến, chúc bạn một năm đầy may mắn và thành công!',
   'Chúc Tết Đinh Mùi: học tốt, dạy giỏi, thi đâu đậu đó!',
-  'Năm mới bình an, tiền vào như nước, phúc lộc đầy nhà!',
+  'Năm mới bình an, phúc lộc đầy nhà, tiếng cười đầy sân!',
   'Chúc bạn năm mới vui vẻ, trẻ khỏe, gặp nhiều điều tốt lành!',
   'Tết đến xuân về, chúc mọi dự định của bạn đều thành hiện thực!',
   'Chúc năm mới: trên thuận dưới hòa, trong ấm ngoài êm!',
@@ -26,10 +26,12 @@ const WISHES: string[] = [
   'Chúc năm mới mở ra nhiều cơ hội, đóng lại mọi muộn phiền!',
 ];
 const LOCS: string[] = [
-  'Lộc 10.000đ may mắn', 'Lộc 20.000đ may mắn', 'Lộc 50.000đ may mắn',
-  'Lộc 100.000đ may mắn', 'Lộc 200.000đ may mắn', 'Lộc 500.000đ may mắn',
-  'Lộc vàng may mắn', 'Lộc số 8 — phát tài', 'Lộc số 9 — trường cửu',
-  'Lộc số 68 — lộc phát', 'Lộc số 79 — thần tài', 'Lộc đặc biệt: cả năm may mắn',
+  'Lộc sức khỏe dồi dào', 'Lộc bình an cả năm', 'Lộc học giỏi, thi đậu',
+  'Lộc may mắn quanh năm', 'Lộc hạnh phúc sum vầy', 'Lộc thành công rực rỡ',
+  'Chữ Phúc — phúc lộc đầy nhà', 'Chữ Lộc — lộc đến quanh năm',
+  'Chữ Thọ — sống lâu trăm tuổi', 'Cành mai vàng may mắn',
+  'Cành đào hồng hạnh phúc', 'Câu đối đỏ đầu năm', 'Lộc quý nhân phù trợ',
+  'Lộc vạn sự như ý', 'Lộc an khang thịnh vượng',
 ];
 
 function inTetSeason(now = new Date()): boolean {
