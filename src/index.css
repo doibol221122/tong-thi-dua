@@ -307,3 +307,22 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(153,27,27,.35);ou
 @media(max-width:900px){.tet-strip{padding:16px 104px}.tet-branch{display:none}}
 @media(max-width:640px){.tet-strip{padding:14px 56px}.tet-lantern{width:30px;height:52px}.tet-lantern:nth-of-type(2){display:none}}
 @media(prefers-reduced-motion:reduce){.tet-lantern,.tet-petal{animation:none}}
+
+/* Nhạc nền Tết: nút nổi + danh sách phát */
+.tet-music{position:fixed;right:12px;bottom:calc(var(--footer-h) + 14px);z-index:66;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.tet-music-fab{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(135deg,#b91c1c,#991b1b);color:#fde68a;border:2px solid #f59e0b;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(153,27,27,.4);cursor:pointer}
+.tet-music-fab.playing{animation:tet-pulse 1.6s ease-in-out infinite}
+@keyframes tet-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.tet-music-panel{width:min(320px,calc(100vw - 24px));background:#fff;border:2px solid #f59e0b;border-radius:16px;box-shadow:var(--shadow-lg);padding:14px}
+.tet-music-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--brand-deep)}
+.tet-music-x{background:none;border:none;font-size:16px;cursor:pointer;color:var(--muted)}
+.tet-music-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.tet-music-list button{width:100%;text-align:left;background:var(--line-soft);border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer;display:flex;flex-direction:column;gap:1px;font:inherit}
+.tet-music-list button.on{background:#fef2f2;border-color:#f59e0b;font-weight:700}
+.tet-music-list small{color:var(--muted);font-weight:400}
+.tet-music-controls{display:flex;gap:8px;margin-bottom:10px}
+.tet-music-vol{display:flex;align-items:center;gap:10px;font-size:13.5px;margin-bottom:8px}
+.tet-music-vol input{flex:1}
+.tet-music-auto{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:8px}
+.tet-music-note{margin:0;font-size:12.5px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.tet-music-fab.playing{animation:none}}
