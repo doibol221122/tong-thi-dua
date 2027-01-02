@@ -308,25 +308,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(153,27,27,.35);ou
 @media(max-width:640px){.tet-strip{padding:14px 56px}.tet-lantern{width:30px;height:52px}.tet-lantern:nth-of-type(2){display:none}}
 @media(prefers-reduced-motion:reduce){.tet-lantern,.tet-petal{animation:none}}
 
-/* Nhạc nền Tết: nút nổi + danh sách phát */
-.tet-music{position:fixed;right:12px;bottom:calc(var(--footer-h) + 14px);z-index:66;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.tet-music-fab{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(135deg,#b91c1c,#991b1b);color:#fde68a;border:2px solid #f59e0b;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(153,27,27,.4);cursor:pointer}
-.tet-music-fab.playing{animation:tet-pulse 1.6s ease-in-out infinite}
+/* Bao lì xì chúc Tết: nút nổi + bao đỏ mở lời chúc */
+.tet-lixi{position:fixed;right:12px;bottom:calc(var(--footer-h) + 14px);z-index:66;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.tet-lixi-fab{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(135deg,#b91c1c,#991b1b);color:#fde68a;border:2px solid #f59e0b;border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(153,27,27,.4);cursor:pointer}
 @keyframes tet-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-.tet-music-panel{width:min(320px,calc(100vw - 24px));background:#fff;border:2px solid #f59e0b;border-radius:16px;box-shadow:var(--shadow-lg);padding:14px}
-.tet-music-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--brand-deep)}
-.tet-music-x{background:none;border:none;font-size:16px;cursor:pointer;color:var(--muted)}
-.tet-music-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
-.tet-music-list button{width:100%;text-align:left;background:var(--line-soft);border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer;display:flex;flex-direction:column;gap:1px;font:inherit}
-.tet-music-list button.on{background:#fef2f2;border-color:#f59e0b;font-weight:700}
-.tet-music-list small{color:var(--muted);font-weight:400}
-.tet-music-controls{display:flex;gap:8px;margin-bottom:10px}
-.tet-music-vol{display:flex;align-items:center;gap:10px;font-size:13.5px;margin-bottom:8px}
-.tet-music-vol input{flex:1}
-.tet-music-auto{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:8px}
-.tet-music-note{margin:0;font-size:12.5px;color:var(--muted)}
-@media(prefers-reduced-motion:reduce){.tet-music-fab.playing{animation:none}}
-
-.tet-music-frame{width:min(320px,calc(100vw - 24px));aspect-ratio:16/9;border:2px solid #f59e0b;border-radius:14px;background:#000}
-.tet-music-frame.hidden{position:fixed;right:12px;bottom:calc(var(--footer-h) + 64px);width:1px;height:1px;opacity:0;pointer-events:none;border:none}
-.tet-music-list{max-height:30vh;overflow:auto}
+.tet-lixi-panel{width:min(320px,calc(100vw - 24px));background:#fff7ed;border:2px solid #f59e0b;border-radius:16px;box-shadow:var(--shadow-lg);padding:14px;text-align:center}
+.tet-lixi-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--brand-deep);text-align:left}
+.tet-lixi-x{background:none;border:none;font-size:16px;cursor:pointer;color:var(--muted)}
+.tet-envelope{position:relative;width:170px;height:230px;margin:4px auto 12px;display:block;border:2px solid #f59e0b;border-radius:14px;background:radial-gradient(circle at 50% 30%,#dc2626,#991b1b 75%);cursor:pointer;overflow:hidden;box-shadow:0 10px 24px rgba(153,27,27,.45);font:inherit}
+.tet-envelope-flap{position:absolute;left:0;right:0;top:0;height:64px;background:linear-gradient(180deg,#b91c1c,#7f1d1d);clip-path:polygon(0 0,100% 0,50% 100%);border-bottom:2px solid #f59e0b;transition:transform .45s ease;transform-origin:top}
+.tet-envelope.opened .tet-envelope-flap{transform:rotateX(72deg)}
+.tet-envelope-seal{position:absolute;left:50%;top:96px;transform:translate(-50%,-50%);width:74px;height:74px;border-radius:50%;background:radial-gradient(circle,#fde68a,#f59e0b);color:#991b1b;font-size:40px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.tet-envelope-text{position:absolute;left:0;right:0;bottom:20px;color:#fde68a;font-weight:700;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.tet-lixi-result{display:flex;flex-direction:column;align-items:center;gap:8px}
+.tet-lixi-wish{margin:0;font-size:16px;font-weight:700;color:#991b1b;line-height:1.45}
+.tet-lixi-loc{margin:0;font-size:15px;font-weight:800;color:#b45309;background:#fef3c7;border:1px dashed #f59e0b;border-radius:999px;padding:6px 16px}
+.tet-lixi-note{margin:0;font-size:12.5px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.tet-lixi-fab{animation:none}.tet-envelope-flap{transition:none}}

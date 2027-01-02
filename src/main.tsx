@@ -2,7 +2,7 @@ import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import TetMusic from './tetMusic.tsx'
+import TetLixi from './tetLixi.tsx'
 
 // Đăng ký service worker tối thiểu để trình duyệt cho cài app (PWA).
 if ('serviceWorker' in navigator) {
@@ -40,7 +40,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
-      <TetMusic />
+      <TetLixi />
     </ErrorBoundary>
   </StrictMode>,
 )
